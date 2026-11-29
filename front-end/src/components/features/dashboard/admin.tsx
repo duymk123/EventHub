@@ -18,6 +18,7 @@ import {
   Trash2,
   RotateCcw,
   Copy,
+  Star,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -127,6 +128,7 @@ export function EventReviews() {
                 <th>GỬI LÚC</th>
                 <th>THỜI GIAN</th>
                 <th>TRẠNG THÁI</th>
+                <th>TRANG CHỦ</th>
                 <th>THAO TÁC</th>
               </tr>
             </thead>
@@ -143,6 +145,31 @@ export function EventReviews() {
                   <td>{dateLabel(e.startTime)}</td>
                   <td>
                     <Status value={e.status} />
+                  </td>
+                  <td>
+                    {e.status === "PUBLISHED" ? (
+                      <Button
+                        variant={e.featured ? "default" : "secondary"}
+                        size="sm"
+                        disabled={busy}
+                        onClick={() =>
+                          run(
+                            () => eventApi.setFeatured(e.id, !e.featured),
+                            () => {
+                              void refresh(["events"], ["featured-event"]);
+                              toast.success(e.featured
+                                ? "Đã bỏ sự kiện khỏi vị trí nổi bật"
+                                : "Đã chọn làm sự kiện nổi bật trên trang chủ");
+                            },
+                          )
+                        }
+                      >
+                        <Star size={13} fill={e.featured ? "currentColor" : "none"} />
+                        {e.featured ? "Đang nổi bật" : "Chọn nổi bật"}
+                      </Button>
+                    ) : (
+                      <span className="muted">Chỉ sự kiện đang mở bán</span>
+                    )}
                   </td>
                   <td>
                     <Button variant="secondary" size="sm" onClick={() => setDetail(e)}>

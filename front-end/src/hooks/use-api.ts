@@ -69,6 +69,17 @@ export function useEventSearch(params: { keyword?: string; category?: string; st
   });
 }
 
+export function useFeaturedEvent() {
+  return useQuery({
+    queryKey: ["featured-event"],
+    queryFn: async () => {
+      const event = await eventApi.featured();
+      return event ? toEvent(event) : null;
+    },
+    staleTime: 60_000,
+  });
+}
+
 export function useTicketTypes(eventId: string | undefined) {
   return useQuery({
     queryKey: ["ticket-types", eventId],
@@ -239,7 +250,15 @@ export function useOrganizerEvents(status?: EventStatus) {
   const authed = useSignedIn();
   return useQuery({
     queryKey: ["events", "mine", status],
-    queryFn: async () => (await eventApi.mine({ status, page: 0, size: 100 })).content.map(toEvent),
+    queryFn: async () => {
+      const first = await eventApi.mine({ status, page: 0, size: 100 });
+      const remaining = await Promise.all(
+        Array.from({ length: Math.max(0, first.page.totalPages - 1) }, (_, index) =>
+          eventApi.mine({ status, page: index + 1, size: 100 }),
+        ),
+      );
+      return [first, ...remaining].flatMap((page) => page.content).map(toEvent);
+    },
     enabled: authed,
   });
 }

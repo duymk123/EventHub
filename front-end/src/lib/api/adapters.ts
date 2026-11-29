@@ -63,6 +63,7 @@ export function toEvent(dto: EventDto | EventSummaryDto): Event {
     ticketTypes: [],
     reviewReason: full?.rejectReason ?? undefined,
     createdAt: full?.createdAt,
+    featured: full?.featured ?? false,
   };
 }
 

@@ -41,6 +41,7 @@ import {
   PageTitle,
   DataBoundary,
   Status,
+  EventLifecycleStatus,
   ConfirmDialog,
   Pagination,
   Empty,
@@ -137,7 +138,7 @@ export function OrganizerEvents() {
             <article key={e.id}>
               <Image src={e.image} alt="" width={150} height={120} />
               <div className="managed-event-info">
-                <Status value={e.status} />
+                <EventLifecycleStatus event={e} now={now} />
                 <h3>{e.title}</h3>
                 <p>
                   <CalendarDays size={13} />

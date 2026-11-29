@@ -66,6 +66,7 @@ export interface EventDto extends EventSummaryDto {
   rejectReason: string | null;
   createdAt: string;
   updatedAt: string;
+  featured: boolean;
 }
 export interface EventStatusDto {
   id: string;

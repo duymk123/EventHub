@@ -75,4 +75,8 @@ public class Event extends BaseEntity {
     /** Lý do từ chối (API trả là rejectReason); xóa khi organizer sửa lại để nộp vòng mới. */
     @Column(name = "review_reason", columnDefinition = "TEXT")
     private String reviewReason;
+
+    @Column(name = "featured", nullable = false)
+    @Builder.Default
+    private boolean featured = false;
 }

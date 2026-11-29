@@ -1313,3 +1313,27 @@ tr.row-selected td {
     visibility: hidden;
   }
 }
+
+/* Keep dashboard navigation and KPI labels readable without enlarging chart annotations. */
+.workspace-identity small,
+.sidebar-bottom p small {
+  font-size: 11px;
+}
+.sidebar-label {
+  font-size: 10px;
+}
+.workspace-sidebar nav > a {
+  font-size: 13px;
+}
+.workspace-sidebar nav > a > span,
+.workspace-breadcrumb {
+  font-size: 12px;
+}
+.workspace-demo-note,
+.dashboard-filters > span {
+  font-size: 11px;
+}
+.dashboard-filters select,
+.metric-card > div {
+  font-size: 12px;
+}

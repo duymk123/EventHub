@@ -60,6 +60,11 @@ public class EventController {
         return eventService.getPublic(id);
     }
 
+    @GetMapping("/featured")
+    public EventSummary getFeatured() {
+        return eventService.getFeatured();
+    }
+
     @PutMapping("/{id}")
     public EventResponse update(@AuthenticationPrincipal Actor organizer, @PathVariable UUID id,
                                 @Valid @RequestBody EventRequest request) {

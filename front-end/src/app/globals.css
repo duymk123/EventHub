@@ -62,7 +62,7 @@ body {
   color: var(--foreground);
   font-family: var(--font-body), sans-serif;
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.65;
 }
 button,
@@ -174,18 +174,33 @@ textarea:focus-visible {
 .desktop-nav {
   display: flex;
   align-items: center;
-  gap: 28px;
-  font-size: 12px;
+  gap: 8px;
+  font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
 }
-.desktop-nav a {
+.desktop-nav a,
+.desktop-nav button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
   color: var(--muted);
-  transition: color 0.2s;
+  font: inherit;
+  cursor: pointer;
+  transition: color 0.2s, background-color 0.2s;
 }
 .desktop-nav a:hover,
-.desktop-nav a.active {
-  color: var(--foreground);
+.desktop-nav a.active,
+.desktop-nav button:hover,
+.desktop-nav button[data-state="open"],
+.desktop-nav button.active {
+  color: var(--primary-light);
+  background: #f3edff;
 }
 .header-actions {
   margin-left: auto;
@@ -197,9 +212,34 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
-  color: var(--muted);
+  min-height: 42px;
+  padding: 0 15px;
+  border: 1px solid #e5d8ff;
+  border-radius: 999px;
+  background: #f8f5ff;
+  color: var(--primary-light);
+  font-size: 13px;
+  font-weight: 600;
   white-space: nowrap;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+.organize-link:hover {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: white;
+}
+.category-menu {
+  min-width: 260px;
+  max-height: min(70vh, 420px);
+}
+.category-menu-link {
+  width: 100%;
+  font-size: 14px;
+}
+.category-menu-empty {
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: 13px;
 }
 .icon-button {
   display: inline-flex;
@@ -703,6 +743,20 @@ td .sub {
     align-items: center;
     justify-content: space-between;
     padding: 14px 0;
+    font-size: 16px;
+  }
+  .mobile-nav-categories {
+    margin-top: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .mobile-nav-label {
+    margin: 0 0 4px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
   }
   .container {
     width: calc(100% - 40px);
@@ -726,7 +780,7 @@ td .sub {
     flex-direction: column;
     align-items: center;
     gap: 3px;
-    font-size: 9px;
+    font-size: 11px;
     color: var(--muted);
   }
   body {

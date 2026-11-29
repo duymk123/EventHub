@@ -11,10 +11,11 @@ import java.util.UUID;
  */
 public record EventResponse(UUID id, UUID organizerId, CategoryRef category, String title, String description,
                             Instant startTime, Instant endTime, EventStatus status, String rejectReason,
-                            Instant createdAt, Instant updatedAt) {
+                            Instant createdAt, Instant updatedAt, boolean featured) {
     public static EventResponse from(Event event) {
         return new EventResponse(event.getId(), event.getOrganizerId(), CategoryRef.from(event.getCategory()),
                 event.getTitle(), event.getDescription(), event.getStartTime(), event.getEndTime(),
-                event.getStatus(), event.getReviewReason(), event.getCreatedAt(), event.getUpdatedAt());
+                event.getStatus(), event.getReviewReason(), event.getCreatedAt(), event.getUpdatedAt(),
+                event.isFeatured());
     }
 }

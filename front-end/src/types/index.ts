@@ -54,6 +54,7 @@ export interface Event {
   ticketTypes: TicketType[];
   reviewReason?: string;
   createdAt?: string;
+  featured?: boolean;
 }
 export interface Holder {
   name: string;

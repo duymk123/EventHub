@@ -27,7 +27,8 @@ import {
 } from "@/hooks/use-platform-analytics";
 import { DailyReport } from "./daily-report";
 import { money, dateLabel } from "@/lib/utils";
-import { PageTitle, DataBoundary, Status, Pagination } from "../shared";
+import { useNow } from "@/hooks/use-now";
+import { PageTitle, DataBoundary, Status, EventLifecycleStatus, Pagination } from "../shared";
 import { Input } from "@/components/ui/input";
 import type { AnalyticsSeriesPoint, EventAnalyticsRow } from "@/types/analytics";
 export function downloadCsv(rows: string[][], filename: string) {
@@ -104,6 +105,7 @@ function Dashboard({
   eventsLoading: boolean;
   counters?: { pendingEvents: number; pendingRefunds: number; activeUsers: number };
 }) {
+  const now = useNow();
   const { user } = useSession();
   const [eventId, setEventId] = useState("all");
   const [period, setPeriod] = useState<RangePreset>(reports ? "12m" : "7d");
@@ -399,7 +401,7 @@ function Dashboard({
                   </tr>
                 </thead>
                 <tbody>
-                  {events.slice(0, 5).map((e) => (
+                  {events.map((e) => (
                     <tr key={e.id}>
                       <td>
                         <strong>{e.title}</strong>
@@ -408,7 +410,7 @@ function Dashboard({
                       <td>{dateLabel(e.startTime, true)}</td>
                       <td>{rowsById.get(e.id)?.validTicketsLifetime ?? 0}</td>
                       <td>
-                        <Status value={e.status} />
+                        <EventLifecycleStatus event={e} now={now} />
                       </td>
                       <td>
                         <Link

@@ -855,3 +855,29 @@
     padding: 16px;
   }
 }
+
+/* Checkout captions stay comfortable to read on small screens. */
+.checkout-steps > span,
+.check-line,
+.summary-lines > div {
+  font-size: 13px;
+}
+.checkout-steps b,
+.buyer-info p,
+.holder-form .field-label,
+.summary-event span,
+.order-summary > p,
+.summary-lines small,
+.summary-note,
+.refund-note p,
+.countdown span {
+  font-size: 12px;
+}
+.buyer-info strong,
+.holder-form h3,
+.refund-note h4 {
+  font-size: 14px;
+}
+.holder-form input {
+  font-size: 14px;
+}

@@ -25,7 +25,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { useSession, useUnreadCount } from "@/hooks/use-api";
+import { useCategories, useSession, useUnreadCount } from "@/hooks/use-api";
 import { session } from "@/lib/auth/session";
 import { roleNames } from "@/lib/labels";
 import { toast } from "sonner";
@@ -47,6 +47,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { user } = useSession();
   const unread = useUnreadCount();
+  const categories = useCategories();
   const [menu, setMenu] = useState(false);
   const workspace = path.startsWith("/organizer") || path.startsWith("/admin");
   return (
@@ -59,14 +60,38 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Brand />
           <nav className="desktop-nav" aria-label="Điều hướng chính">
             <Link
-              className={path === "/" || path === "/explore" ? "active" : ""}
+              className={path === "/" ? "active" : ""}
               href="/explore"
             >
               Khám phá
             </Link>
-            <Link href="/explore?category=Âm+nhạc">Âm nhạc</Link>
-            <Link href="/explore?category=Nghệ+thuật">Nghệ thuật</Link>
-            <Link href="/explore?category=Hội+thảo">Hội thảo</Link>
+            <DropdownMenu>
+              <DropdownMenuTrigger className={`category-nav-trigger${path === "/explore" ? " active" : ""}`}>
+                Danh mục
+                <ChevronDown size={15} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="category-menu">
+                <DropdownMenuItem asChild>
+                  <Link href="/explore" className="category-menu-link">
+                    Tất cả sự kiện
+                  </Link>
+                </DropdownMenuItem>
+                {categories.data?.length ? <DropdownMenuSeparator /> : null}
+                {categories.data?.map((category) => (
+                  <DropdownMenuItem key={category.id} asChild>
+                    <Link
+                      href={`/explore?category=${encodeURIComponent(category.id)}`}
+                      className="category-menu-link"
+                    >
+                      {category.name}
+                    </Link>
+                  </DropdownMenuItem>
+                ))}
+                {categories.isLoading && !categories.data?.length ? (
+                  <div className="category-menu-empty">Đang tải danh mục…</div>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </nav>
           <div className="header-actions">
             <Link className="organize-link" href="/organizer">
@@ -191,6 +216,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   <ArrowUpRight size={16} />
                 </Link>
               ))}
+            {categories.data?.length ? (
+              <div className="mobile-nav-categories">
+                <p className="mobile-nav-label">Danh mục sự kiện</p>
+                {categories.data.map((category) => (
+                  <Link
+                    key={category.id}
+                    href={`/explore?category=${encodeURIComponent(category.id)}`}
+                    onClick={() => setMenu(false)}
+                  >
+                    {category.name}
+                    <ArrowUpRight size={16} />
+                  </Link>
+                ))}
+              </div>
+            ) : null}
           </nav>
         )}
       </header>

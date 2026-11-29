@@ -54,6 +54,7 @@ export const adminUserApi = {
 export const eventApi = {
   search: (query: { keyword?: string; category?: string; startDate?: string; page?: number; size?: number; sort?: string }) =>
     api<SpringPage<EventSummaryDto>>("/events", { query, auth: false }),
+  featured: () => api<EventSummaryDto | null>("/events/featured", { auth: false }),
   get: (id: string) => api<EventDto>(`/events/${id}`, { auth: false }),
   categories: () => api<CategoryDto[]>("/categories", { auth: false }),
   mine: (query: { status?: EventStatus; page?: number; size?: number }) =>
@@ -67,6 +68,8 @@ export const eventApi = {
   close: (id: string) => api<EventStatusDto>(`/events/${id}/close`, { method: "POST" }),
   review: (id: string, decision: "APPROVE" | "REJECT", reason?: string) =>
     api<EventStatusDto>(`/admin/events/${id}/review`, { method: "PATCH", body: { decision, reason } }),
+  setFeatured: (id: string, featured: boolean) =>
+    api<EventDto>(`/admin/events/${id}/featured`, { method: "PATCH", body: { featured } }),
   createCategory: (name: string, description?: string) =>
     api<CategoryDto>("/categories", { method: "POST", body: { name, description } }),
   updateCategory: (id: string, name: string, description?: string) =>

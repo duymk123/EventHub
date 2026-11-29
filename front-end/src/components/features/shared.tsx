@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { useSession } from "@/hooks/use-api";
 import { statusLabels } from "@/lib/labels";
-import type { Role } from "@/types";
+import type { Event, Role } from "@/types";
 import { cn } from "@/lib/utils";
 export function Status({ value }: { value: string }) {
   return (
@@ -31,6 +31,7 @@ export function Status({ value }: { value: string }) {
         [
           "PAID",
           "PUBLISHED",
+          "ONGOING",
           "APPROVED",
           "ACTIVE",
           "ISSUED",
@@ -39,6 +40,7 @@ export function Status({ value }: { value: string }) {
           ? "status-green"
           : [
                 "SUBMITTED",
+                "UPCOMING",
                 "PENDING_PAYMENT",
                 "REQUESTED",
                 "PROCESSING",
@@ -53,6 +55,22 @@ export function Status({ value }: { value: string }) {
       {statusLabels[value] ?? value}
     </span>
   );
+}
+export function EventLifecycleStatus({
+  event,
+  now,
+}: {
+  event: Pick<Event, "status" | "startTime" | "endTime">;
+  now: number;
+}) {
+  const end = Date.parse(event.endTime);
+  if (now > 0 && end <= now && ["PUBLISHED", "CLOSED"].includes(event.status)) {
+    return <Status value="ENDED" />;
+  }
+  if (event.status !== "PUBLISHED" || now <= 0) return <Status value={event.status} />;
+  const start = Date.parse(event.startTime);
+  const value = now >= end ? "ENDED" : now >= start ? "ONGOING" : "UPCOMING";
+  return <Status value={value} />;
 }
 export function PageTitle({
   eyebrow,

@@ -25,6 +25,8 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/admin/events")
 public class AdminEventController {
+    public record FeaturedRequest(@jakarta.validation.constraints.NotNull Boolean featured) {}
+
     private final EventService eventService;
 
     public AdminEventController(EventService eventService) {
@@ -45,5 +47,10 @@ public class AdminEventController {
     public EventStatusResponse review(@AuthenticationPrincipal Actor admin, @PathVariable UUID id,
                                       @Valid @RequestBody ReviewRequest request) {
         return eventService.review(admin, id, request);
+    }
+
+    @PatchMapping("/{id}/featured")
+    public EventResponse setFeatured(@PathVariable UUID id, @Valid @RequestBody FeaturedRequest request) {
+        return eventService.setFeatured(id, request.featured());
     }
 }

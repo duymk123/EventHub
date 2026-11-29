@@ -40,6 +40,10 @@ public interface EventService {
 
     EventResponse getPublic(UUID eventId);
 
+    EventSummary getFeatured();
+
+    EventResponse setFeatured(UUID eventId, boolean featured);
+
     Page<EventResponse> getMine(Actor organizer, EventStatus status, Pageable pageable);
 
     /** EVT-11: ADMIN xem mọi event, lọc theo status (không lọc = mọi trạng thái), chỉ đọc. */

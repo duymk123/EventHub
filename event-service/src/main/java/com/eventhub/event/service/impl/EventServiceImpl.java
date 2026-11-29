@@ -167,6 +167,7 @@ public class EventServiceImpl implements EventService {
         Event event = lockOwned(organizer, eventId);
         requireStatus(event, EnumSet.of(EventStatus.PUBLISHED));
         event.setStatus(EventStatus.CLOSED);
+        event.setFeatured(false);
         return EventStatusResponse.from(events.saveAndFlush(event));
     }
 
@@ -206,6 +207,29 @@ public class EventServiceImpl implements EventService {
         return events.findByIdAndStatus(eventId, EventStatus.PUBLISHED)
                 .map(EventResponse::from)
                 .orElseThrow(EventServiceImpl::eventNotFound);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public EventSummary getFeatured() {
+        Instant now = clock.instant();
+        return events.findFirstByFeaturedTrueAndStatusAndStartTimeAfterOrderByStartTimeAsc(EventStatus.PUBLISHED, now)
+                .or(() -> events.findFirstByStatusAndStartTimeAfterOrderByStartTimeAsc(EventStatus.PUBLISHED, now))
+                .map(EventSummary::from)
+                .orElse(null);
+    }
+
+    @Override
+    @Transactional
+    public EventResponse setFeatured(UUID eventId, boolean featured) {
+        Event event = events.findByIdForUpdate(eventId).orElseThrow(EventServiceImpl::eventNotFound);
+        if (featured && event.getStatus() != EventStatus.PUBLISHED) {
+            throw new BusinessException(ErrorCode.INVALID_EVENT_STATE,
+                    "Only published events can be featured");
+        }
+        events.clearFeatured();
+        event.setFeatured(featured);
+        return EventResponse.from(events.saveAndFlush(event));
     }
 
     @Override

@@ -26,6 +26,7 @@ CREATE TABLE events (
   created_at DATETIME(6) NOT NULL,
   updated_at DATETIME(6) NOT NULL,
   review_reason TEXT NULL,
+  featured BOOLEAN NOT NULL DEFAULT FALSE,
   CONSTRAINT fk_events_category FOREIGN KEY (category_id) REFERENCES categories(id),
   CONSTRAINT chk_events_status CHECK (status IN ('DRAFT','SUBMITTED','APPROVED','REJECTED','PUBLISHED','CLOSED')),
   CONSTRAINT chk_events_time CHECK (start_time < end_time),

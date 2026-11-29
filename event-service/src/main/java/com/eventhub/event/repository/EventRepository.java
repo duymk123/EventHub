@@ -10,10 +10,12 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -27,6 +29,23 @@ public interface EventRepository extends JpaRepository<Event, UUID>, JpaSpecific
     /** Chi tiết public: chỉ trả event đúng trạng thái, không lộ event chưa publish. */
     @EntityGraph(attributePaths = "category")
     Optional<Event> findByIdAndStatus(UUID id, EventStatus status);
+
+    @EntityGraph(attributePaths = "category")
+    Optional<Event> findFirstByFeaturedTrueAndStatusAndStartTimeAfterOrderByStartTimeAsc(
+            EventStatus status, Instant startTime);
+
+    @EntityGraph(attributePaths = "category")
+    Optional<Event> findFirstByStatusAndStartTimeAfterOrderByStartTimeAsc(EventStatus status, Instant startTime);
+
+    @Modifying
+    @Query("update Event e set e.featured = false where e.featured = true")
+    int clearFeatured();
+
+    @Modifying
+    @Query("update Event e set e.status = :closed, e.featured = false "
+            + "where e.status = :published and e.endTime <= :now")
+    int closeExpiredPublished(@Param("published") EventStatus published, @Param("closed") EventStatus closed,
+                              @Param("now") Instant now);
 
     @Query("select e from Event e join fetch e.category where e.id = :id")
     Optional<Event> findWithCategoryById(@Param("id") UUID id);

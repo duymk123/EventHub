@@ -29,6 +29,7 @@ import {
   useCategories,
   useEventSearch,
   useEventsById,
+  useFeaturedEvent,
   usePublicEvent,
   useSession,
   useTicketTypes,
@@ -50,8 +51,15 @@ import type { Event } from "@/types";
 import { parseSeatId } from "@/lib/seats";
 import { SeatSelector } from "./venue";
 import { toast } from "sonner";
-const categoryIcons = [Sparkles, Music2, Palette, Mic2, Ticket];
 const PAGE_SIZE = 6;
+function categoryIconFor(name: string) {
+  const value = name.toLocaleLowerCase("vi");
+  if (value.includes("nhạc") || value.includes("music") || value.includes("concert")) return Music2;
+  if (value.includes("nghệ thuật") || value.includes("triển lãm") || value.includes("art")) return Palette;
+  if (value.includes("hội thảo") || value.includes("workshop") || value.includes("hội nghị")) return Mic2;
+  if (value.includes("thể thao") || value.includes("giải đấu") || value.includes("sport")) return Ticket;
+  return Sparkles;
+}
 const SORTS = [
   { value: "startTime,asc", label: "Sắp diễn ra" },
   { value: "createdAt,desc", label: "Mới đăng" },
@@ -76,6 +84,7 @@ export function EventCard({ event }: { event: Event }) {
             sizes="(max-width: 760px) 90vw, (max-width:1100px) 45vw, 28vw"
           />
         </Link>
+        <span className="event-category-badge">{event.category}</span>
         <button
           aria-label={saved ? `Bỏ lưu ${event.title}` : `Lưu ${event.title}`}
           className={cn("favorite-button", saved && "is-favorite")}
@@ -86,7 +95,6 @@ export function EventCard({ event }: { event: Event }) {
       </div>
       <div className="event-info">
         <div className="event-meta">
-          <span>{event.category}</span>
           <span>{dateLabel(event.startTime, true)}</span>
         </div>
         <h3>
@@ -129,6 +137,7 @@ export function Home() {
   const [category, setCategory] = useState("");
   const [search, setSearch] = useState("");
   const router = useRouter();
+  const featuredQuery = useFeaturedEvent();
   const top = useEventSearch({ page: 0, size: 4, sort: "startTime,asc" });
   const feed = useEventSearch({
     category: category || undefined,
@@ -136,8 +145,12 @@ export function Home() {
     size: 4,
     sort: "startTime,asc",
   });
-  const featured = top.data?.events[0];
-  const spotlight = top.data?.events[1] ?? featured;
+  const upcoming = top.data?.events ?? [];
+  const featured = featuredQuery.data ?? upcoming[0];
+  const spotlight =
+    upcoming.find((event, index) => index > 0 && event.categoryId !== featured?.categoryId) ??
+    upcoming[1] ??
+    featured;
   const visible = feed.data?.events ?? [];
   return (
     <>
@@ -228,15 +241,18 @@ export function Home() {
           </div>
           <div className="category-tabs">
             {[{ id: "", name: "Tất cả" }, ...(categories.data ?? [])].map(
-              (c, i) => {
-                const Icon = categoryIcons[i % categoryIcons.length];
+              (c) => {
+                const Icon = c.id ? categoryIconFor(c.name) : Sparkles;
                 return (
                   <button
                     key={c.id || "all"}
                     className={cn(category === c.id && "selected")}
+                    aria-pressed={category === c.id}
                     onClick={() => setCategory(c.id)}
                   >
-                    <Icon size={16} />
+                    <span className="category-tab-icon">
+                      <Icon size={16} />
+                    </span>
                     {c.name}
                   </button>
                 );
@@ -269,22 +285,22 @@ export function Home() {
           </div>
           <div className="spotlight-copy">
             <span className="eyebrow">
-              {spotlight?.title.toLocaleUpperCase("vi") ?? "EVENTHUB LIVE"}
+              {spotlight
+                ? `${spotlight.category} · ${dateLabel(spotlight.startTime, true)}`.toLocaleUpperCase("vi")
+                : "EVENTHUB LIVE"}
             </span>
-            <h2>
-              Có những đêm
-              <br />
-              chỉ đến một lần.
-            </h2>
+            <h2>{spotlight?.title ?? "Có những đêm chỉ đến một lần."}</h2>
             <p>
               {spotlight?.subtitle ||
-                "Âm nhạc, bạn bè và cả một bầu trời cảm xúc. Cuộc hẹn tiếp theo của bạn đang chờ."}
+                (spotlight
+                  ? "Chọn chỗ của bạn và chuẩn bị cho cuộc hẹn sắp tới."
+                  : "Âm nhạc, bạn bè và cả một bầu trời cảm xúc. Cuộc hẹn tiếp theo của bạn đang chờ.")}
             </p>
             <Link
               href={spotlight ? `/events/${spotlight.id}` : "/explore"}
               className="text-link"
             >
-              Khám phá sự kiện
+              {spotlight ? "Xem sự kiện" : "Khám phá sự kiện"}
               <ArrowUpRight size={17} />
             </Link>
           </div>
