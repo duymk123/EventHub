@@ -7,3 +7,6 @@ out/
 next-env.d.ts
 .qa/
 *.log
+
+# Sinh từ node_modules bởi scripts/copy-mediapipe.mjs
+public/mediapipe/wasm/

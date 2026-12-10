@@ -1174,6 +1174,7 @@ export function Checkin() {
                 ) : (
                   <FaceCamera
                     facingMode="environment"
+                    autoCapture
                     actionLabel={action === "check-in" ? "Quét khuôn mặt để vào" : "Quét khuôn mặt để ra"}
                     disabled={busy || !eventId}
                     onCapture={scanFace}

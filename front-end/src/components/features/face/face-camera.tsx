@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, CameraOff, ScanFace } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cameraError, type CameraState } from "../ticket/qr-scanner";
+import { checkFrame, FRAME_HINTS, loadFaceDetector, type FrameCheck } from "./face-detector";
 
 const MESSAGES: Record<CameraState, string> = {
   off: "Bật camera để chụp khuôn mặt.",
@@ -37,6 +38,7 @@ export function FaceCamera({
   frames = 1,
   facingMode = "user",
   disabled = false,
+  autoCapture = false,
 }: {
   /** Nhận các ảnh đã chụp; trả Promise để nút bị khóa tới khi xử lý xong. */
   onCapture: (images: Blob[]) => unknown;
@@ -45,12 +47,23 @@ export function FaceCamera({
   frames?: number;
   facingMode?: "user" | "environment";
   disabled?: boolean;
+  /**
+   * Tự chụp khi thấy đúng một khuôn mặt đủ lớn, ở giữa, giữ yên khoảng 0,6 giây (cổng soát vé). Sau mỗi lần chụp
+   * chờ người đó rời khung hình (hoặc 6 giây) mới chụp tiếp, để không quét lại cùng một người.
+   */
+  autoCapture?: boolean;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const [state, setState] = useState<CameraState>("off");
   const [capturing, setCapturing] = useState(false);
+  const [hint, setHint] = useState<string | null>(null);
+  const busy = useRef(false);
+  const blocked = useRef(disabled);
+  useEffect(() => {
+    blocked.current = disabled;
+  }, [disabled]);
 
   function release() {
     stream.current?.getTracks().forEach((t) => t.stop());
@@ -78,7 +91,8 @@ export function FaceCamera({
   }
 
   async function capture() {
-    if (!video.current || !canvas.current || video.current.readyState < 2) return;
+    if (busy.current || !video.current || !canvas.current || video.current.readyState < 2) return;
+    busy.current = true;
     setCapturing(true);
     try {
       const images: Blob[] = [];
@@ -88,9 +102,57 @@ export function FaceCamera({
       }
       await onCapture(images);
     } finally {
+      busy.current = false;
       setCapturing(false);
     }
   }
+  const captureRef = useRef(capture);
+  useEffect(() => {
+    captureRef.current = capture;
+  });
+
+  // Phát hiện mặt trong trình duyệt: luôn hiện gợi ý; autoCapture thì tự chụp khi khung hình đạt.
+  useEffect(() => {
+    if (state !== "on") return;
+    let stopped = false;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let stable = 0;
+    // Sau một lần chụp: chờ không còn mặt trong khung hình hoặc hết 6 giây.
+    let waitUntil = 0;
+    let waitingForExit = false;
+    void loadFaceDetector().then((detector) => {
+      if (stopped || !detector) return;
+      timer = setInterval(() => {
+        const el = video.current;
+        if (!el || el.readyState < 2 || busy.current) return;
+        let check: FrameCheck;
+        try {
+          check = checkFrame(detector, el, performance.now());
+        } catch {
+          return;
+        }
+        setHint(FRAME_HINTS[check]);
+        if (!autoCapture || blocked.current) return;
+        const now = Date.now();
+        if (waitingForExit) {
+          if (check === "none" || now > waitUntil) waitingForExit = false;
+          else return;
+        }
+        stable = check === "ok" ? stable + 1 : 0;
+        if (stable >= 3) {
+          stable = 0;
+          waitingForExit = true;
+          waitUntil = now + 6000;
+          void captureRef.current();
+        }
+      }, 200);
+    });
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      setHint(null);
+    };
+  }, [state, autoCapture]);
 
   useEffect(() => () => release(), []);
 
@@ -112,7 +174,8 @@ export function FaceCamera({
       />
       <canvas ref={canvas} hidden />
       {!on && <ScanFace size={90} strokeWidth={1} />}
-      <span role="status">{MESSAGES[state]}</span>
+      <span role="status">{on && hint ? hint : MESSAGES[state]}</span>
+      {on && autoCapture && <span className="muted text-xs">Tự chụp khi thấy rõ khuôn mặt, hoặc bấm nút.</span>}
       <div className="mt-3 flex flex-wrap justify-center gap-2">
         {on ? (
           <>

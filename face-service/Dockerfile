@@ -3,20 +3,21 @@
 
 # ---- Model nhận diện: SCRFD + ArcFace trong gói buffalo_l của InsightFace (chỉ dùng phi thương mại).
 FROM python:3.12-slim AS models
-RUN apt-get update && apt-get install -y --no-install-recommends curl unzip ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-WORKDIR /tmp/models
-RUN curl -fsSL -o buffalo_l.zip https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip \
-    && unzip -j buffalo_l.zip det_10g.onnx w600k_r50.onnx -d /models \
-    && rm buffalo_l.zip
+COPY face-service/tools/fetch.py /tmp/fetch.py
+ARG BUFFALO_L_SHA256=80ffe37d8a5940d59a7384c201a2a38d4741f2f3c51eef46ebb28218a7b0ca2f
+RUN python /tmp/fetch.py https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip \
+    "$BUFFALO_L_SHA256" /models det_10g.onnx w600k_r50.onnx
 
 # ---- Model liveness: MiniFASNet (.pth, Apache-2.0) chuyển sang ONNX bằng PyTorch CPU, chỉ ở stage này.
 FROM python:3.12-slim AS liveness
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu \
     && pip install --no-cache-dir "numpy<2.2" onnx==1.17.0
-RUN git clone --depth 1 https://github.com/minivision-ai/Silent-Face-Anti-Spoofing.git /tmp/sfas
+COPY face-service/tools/fetch.py /tmp/fetch.py
+# Mã nguồn kiến trúc + trọng số .pth ở một commit cố định của repo (zip GitHub, không cần git).
+ARG SFAS_COMMIT=b6d5f04ad78778917853b25c778acef6d5626d15
+ARG SFAS_SHA256=801e5afc49c587566ea55833d47c7c9ec12a7b5823031c4eecd6c6ca99131474
+RUN python /tmp/fetch.py https://github.com/minivision-ai/Silent-Face-Anti-Spoofing/archive/$SFAS_COMMIT.zip \
+    "$SFAS_SHA256" /tmp/sfas src/ resources/anti_spoof_models/
 COPY face-service/tools/export_minifasnet.py /tmp/export_minifasnet.py
 RUN python /tmp/export_minifasnet.py /tmp/sfas /models
 

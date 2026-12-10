@@ -385,10 +385,11 @@ Chủ dự án đồng ý các đề xuất D1–D7 ở §13. Code nằm ở `fa
 | Ticket | Đã code: Flyway `V2__face_scan.sql`, `GateScanSupport` dùng chung cho QR và mặt, `FaceGateService`, `FaceClient`, `FaceMatchTokens`, 4 endpoint `/gate/*/face*`, giới hạn 30 lần/phút mỗi người quét, cờ `eventhub.face.enabled` |
 | Gateway | Đã thêm route `face-service` và 4 đường quét mặt vào route `ticket-service`, luật quyền tương ứng |
 | Frontend | Đã code: mục "Check-in bằng khuôn mặt" ở trang tài khoản (chỉ CUSTOMER), công tắc "Mã QR / Khuôn mặt" ở trang soát vé, hộp chọn vé khi nhiều vé, nút chuyển sang QR khi thất bại. Bật bằng `NEXT_PUBLIC_FACE_CHECKIN=true` |
-| Chưa làm | MediaPipe phát hiện mặt trong trình duyệt và tự chụp (F3); hiệu chỉnh ngưỡng trên bộ ảnh thật và bảng FAR/FRR; chỉ số vận hành (F4); trường `scanMethod` trong Kafka (§6.5, cố ý chưa đổi) |
+| Phát hiện mặt trong trình duyệt (F3) | Đã code 2026-12-11: MediaPipe BlazeFace (`@mediapipe/tasks-vision`), WASM chép vào `public/mediapipe/wasm` bằng `scripts/copy-mediapipe.mjs` (predev/prebuild), model `blaze_face_short_range.tflite` nằm sẵn trong `public/mediapipe`, không qua CDN. Hiện gợi ý (chưa thấy mặt, lại gần, vào giữa, chỉ một người); ở trang soát vé tự chụp khi mặt đạt yêu cầu ~0,6 giây, rồi chờ người đó rời khung hình hoặc 6 giây. Tải lỗi thì vẫn dùng nút bấm |
+| Chưa làm | Chạy thử đầu-cuối bằng Docker (lần build 2026-12-11 dừng vì ổ C: máy dev đầy); hiệu chỉnh ngưỡng trên bộ ảnh thật và bảng FAR/FRR; chỉ số vận hành (F4); trường `scanMethod` trong Kafka (§6.5, cố ý chưa đổi) |
 
 Khác với bản thiết kế ở trên:
 
 - Bước 3.2 kiểm quyền + khung giờ trước khi lấy ứng viên, đúng như thiết kế; thêm bước giới hạn tần suất trước cả kiểm quyền.
-- Model tải từ GitHub release của InsightFace và repo Silent-Face-Anti-Spoofing (`--depth 1`) lúc build, **chưa ghim SHA-256** như §7.1; nên ghim sau lần build đầu.
+- Model tải lúc build bằng `face-service/tools/fetch.py` (Python thuần, không cần apt/curl/git trong image), **đã ghim SHA-256** như §7.1: `buffalo_l.zip` v0.7 `80ffe37d…b0ca2f`, zip repo Silent-Face-Anti-Spoofing ở commit `b6d5f04` `801e5afc…131474`. Sai mã băm thì dừng build.
 - Ngưỡng `T_match` 0.45, `T_margin` 0.08, `T_live` 0.90 là giá trị khởi đầu, **chưa hiệu chỉnh**.
