@@ -73,7 +73,9 @@ class FaceStore:
                 if version in applied:
                     continue
                 with open(os.path.join(directory, script), encoding="utf-8") as handle:
-                    statements = [s.strip() for s in handle.read().split(";") if s.strip()]
+                    # Bỏ dòng comment "--" trước khi tách theo ";" (comment có thể chứa dấu chấm phẩy).
+                    body = "\n".join(line for line in handle if not line.lstrip().startswith("--"))
+                statements = [s.strip() for s in body.split(";") if s.strip()]
                 with conn.cursor() as cur:
                     for statement in statements:
                         cur.execute(statement)

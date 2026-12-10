@@ -87,7 +87,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     </Link>
                   </DropdownMenuItem>
                 ))}
-                {categories.isLoading && !categories.data?.length ? (
+                {categories.isLoading ? (
                   <div className="category-menu-empty">Đang tải danh mục…</div>
                 ) : null}
               </DropdownMenuContent>

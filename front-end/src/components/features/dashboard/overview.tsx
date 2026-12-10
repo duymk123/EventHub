@@ -31,6 +31,7 @@ import { useNow } from "@/hooks/use-now";
 import { PageTitle, DataBoundary, Status, EventLifecycleStatus, Pagination } from "../shared";
 import { Input } from "@/components/ui/input";
 import type { AnalyticsSeriesPoint, EventAnalyticsRow } from "@/types/analytics";
+import type { Event } from "@/types";
 export function downloadCsv(rows: string[][], filename: string) {
   const safe = (v: string) =>
     `"${(/^[=+@-]/.test(v) ? "'" : "") + v.replaceAll('"', '""')}"`;
@@ -101,7 +102,7 @@ function Dashboard({
 }: {
   admin?: boolean;
   reports?: boolean;
-  events: { id: string; title: string; category: string; startTime: string; status: string }[];
+  events: Pick<Event, "id" | "title" | "category" | "startTime" | "endTime" | "status">[];
   eventsLoading: boolean;
   counters?: { pendingEvents: number; pendingRefunds: number; activeUsers: number };
 }) {

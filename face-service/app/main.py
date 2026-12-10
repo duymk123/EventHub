@@ -17,6 +17,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 import numpy as np
+import pymysql
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
@@ -54,7 +55,7 @@ async def lifespan(_: FastAPI):
         try:
             state.store.migrate(MIGRATIONS)
             break
-        except Exception as error:  # MySQL chưa sẵn sàng: thử lại trong ~60 giây.
+        except pymysql.err.OperationalError as error:  # MySQL chưa sẵn sàng: thử lại trong ~60 giây.
             if attempt == 30:
                 raise
             log.warning("Database not ready (%s), retrying", type(error).__name__)
@@ -132,8 +133,8 @@ def get_mine(request: Request):
 @app.post("/api/v1/faces/me", status_code=201)
 def enroll(request: Request,
            images: Annotated[list[UploadFile], File()],
-           consent: Annotated[str, Form()],
-           consentVersion: Annotated[str, Form()]):
+           consent: Annotated[str, Form()] = "",
+           consentVersion: Annotated[str, Form()] = ""):
     user = _customer(request)
     settings = state.settings
     if consent.strip().lower() != "true" or consentVersion != settings.consent_version:
