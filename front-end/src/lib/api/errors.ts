@@ -60,6 +60,16 @@ export const errors: Record<string, string> = {
   SCAN_OUTSIDE_EVENT_TIME: "Chỉ quét được từ 60 phút trước giờ bắt đầu đến khi sự kiện kết thúc.",
   TICKET_SERVICE_UNAVAILABLE: "Dịch vụ vé đang bận. Vui lòng thử lại sau.",
 
+  // Quét / đăng ký khuôn mặt
+  FACE_IMAGE_INVALID: "Ảnh chưa dùng được: đứng nơi đủ sáng, nhìn thẳng camera, chỉ một người trong khung hình.",
+  FACE_LIVENESS_FAILED: "Không xác nhận được người thật. Không dùng ảnh chụp hoặc màn hình điện thoại.",
+  FACE_NOT_MATCHED: "Không nhận ra chủ vé hợp lệ của sự kiện này. Hãy quét QR trên vé.",
+  FACE_MULTIPLE_TICKETS: "Người này có nhiều vé, hãy chọn đúng vé.",
+  FACE_MATCH_TOKEN_INVALID: "Lượt nhận diện đã hết hạn. Hãy quét khuôn mặt lại.",
+  FACE_SERVICE_UNAVAILABLE: "Dịch vụ nhận diện khuôn mặt đang bận. Hãy quét QR trên vé.",
+  FACE_CONSENT_REQUIRED: "Bạn cần đồng ý với điều khoản dùng khuôn mặt trước khi đăng ký.",
+  FACE_ALREADY_ENROLLED: "Khuôn mặt này đã được đăng ký cho một tài khoản khác.",
+
   // Order Service
   ORDER_NOT_FOUND: "Không tìm thấy đơn hàng.",
   ORDER_NOT_PAYABLE: "Đơn này không còn ở trạng thái chờ thanh toán.",
@@ -106,11 +116,14 @@ export class ApiError extends Error {
   readonly takenSeatIds: string[];
   /** HTTP status; 0 khi không kết nối được. */
   readonly status: number;
-  constructor(code: string, takenSeatIds: string[] = [], status = 0) {
+  /** Toàn bộ body ErrorResponse, ví dụ matchToken/tickets khi code = FACE_MULTIPLE_TICKETS. */
+  readonly details: Record<string, unknown>;
+  constructor(code: string, takenSeatIds: string[] = [], status = 0, details: Record<string, unknown> = {}) {
     super(errorMessage(code));
     this.name = "ApiError";
     this.code = code;
     this.takenSeatIds = takenSeatIds;
     this.status = status;
+    this.details = details;
   }
 }

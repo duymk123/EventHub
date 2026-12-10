@@ -15,6 +15,11 @@ spring:
       hibernate.type.preferred_uuid_jdbc_type: CHAR
   flyway:
     enabled: ${SPRING_FLYWAY_ENABLED:true}
+  servlet:
+    multipart:
+      # Ảnh quét mặt ở cổng: JPEG cạnh dài 640 px thường dưới 200 KB.
+      max-file-size: 1MB
+      max-request-size: 2MB
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
     producer:
@@ -58,6 +63,14 @@ eventhub:
     client-secret: ${TICKET_SERVICE_CLIENT_SECRET:eventhub-ticket-service-dev-secret}
   event-service:
     base-url: ${EVENT_SERVICE_URL:http://localhost:8082}
+  face:
+    # Quét vé bằng khuôn mặt (docs/plans/face-service.md). Tắt thì /api/v1/gate/*/face trả 404, QR vẫn chạy.
+    enabled: ${EVENTHUB_FACE_ENABLED:false}
+    base-url: ${FACE_SERVICE_URL:http://localhost:8087}
+    # HMAC cho matchToken ở bước chọn vé, tối thiểu 32 byte; môi trường thật phải đặt giá trị riêng.
+    match-token-secret: ${FACE_MATCH_TOKEN_SECRET:eventhub-face-match-token-dev-secret-change-me}
+    match-token-ttl: PT60S
+    scans-per-minute: 30
   ticket:
     # Hạn giữ ghế tối đa (C16: 10 phút, đủ cho khách nhập thẻ và OTP trên VNPay).
     reservation-ttl: PT10M

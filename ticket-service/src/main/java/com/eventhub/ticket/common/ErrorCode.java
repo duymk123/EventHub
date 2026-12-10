@@ -7,6 +7,14 @@ public enum ErrorCode {
     VALIDATION_ERROR(400),
     INVALID_QR(400),
     TICKET_WRONG_EVENT(400),
+    /** Quét mặt: ảnh không có mặt, nhiều mặt, mặt quá nhỏ/mờ, sai định dạng hoặc quá lớn. */
+    FACE_IMAGE_INVALID(400),
+    /** Quét mặt: nghi ảnh in hoặc màn hình. */
+    FACE_LIVENESS_FAILED(400),
+    /** Quét mặt: không khớp chủ vé hợp lệ nào của sự kiện, hoặc không đủ chắc chắn. Cùng nhóm với INVALID_QR. */
+    FACE_NOT_MATCHED(400),
+    /** matchToken sai chữ ký/hết hạn/khác người quét, sự kiện hoặc loại quét, hoặc vé không thuộc người đã nhận ra. */
+    FACE_MATCH_TOKEN_INVALID(400),
     UNAUTHORIZED(401),
     FORBIDDEN(403),
     FORBIDDEN_NOT_OWNER(403),
@@ -32,8 +40,14 @@ public enum ErrorCode {
     CONCURRENT_UPDATE(409),
     /** C07: quét QR ngoài khung giờ [startTime − open-before, endTime] của sự kiện. */
     SCAN_OUTSIDE_EVENT_TIME(409),
+    /** Quét mặt: chủ vé có nhiều vé hợp lệ; ErrorResponse kèm matchToken và tickets để nhân viên chọn. */
+    FACE_MULTIPLE_TICKETS(409),
+    /** Quét mặt quá nhiều lần trong một phút từ cùng người quét. */
+    TOO_MANY_REQUESTS(429),
     INTERNAL_ERROR(500),
-    EVENT_SERVICE_UNAVAILABLE(503);
+    EVENT_SERVICE_UNAVAILABLE(503),
+    /** face-service timeout/5xx; không bao giờ đổi thành FACE_NOT_MATCHED. */
+    FACE_SERVICE_UNAVAILABLE(503);
 
     private final int httpStatus;
 

@@ -10,8 +10,8 @@ name: eventhub
 #   Keycloak        http://localhost:8180   (admin console: admin / admin_dev_password)
 #   Kafka UI        http://localhost:8089
 #   Mailpit         http://localhost:8025   (xem mọi email hệ thống gửi)
-#   Backend lẻ      8081 auth, 8082 event, 8083 ticket, 8084 order, 8085 notification, 8086 analytics
-#   MySQL           33101..33106 (user root, mật khẩu = MYSQL_ROOT_PASSWORD, mặc định "root")
+#   Backend lẻ      8081 auth, 8082 event, 8083 ticket, 8084 order, 8085 notification, 8086 analytics, 8087 face
+#   MySQL           33101..33107 (user root, mật khẩu = MYSQL_ROOT_PASSWORD, mặc định "root")
 #
 # Tài khoản demo nạp sẵn từ infrastructure/keycloak/eventhub-realm.json:
 #   admin@eventhub.local / Admin@123            (ADMIN)
@@ -253,6 +253,16 @@ services:
     volumes:
       - analytics_mysql_data:/var/lib/mysql
 
+  face-db:
+    <<: *mysql
+    environment:
+      <<: *mysql-env
+      MYSQL_DATABASE: eventhub_face
+    ports:
+      - "33107:3306"
+    volumes:
+      - face_mysql_data:/var/lib/mysql
+
   # ───────────────────────────── Backend ─────────────────────────────
   auth-service:
     image: eventhub/auth-service:local
@@ -316,6 +326,10 @@ services:
     environment:
       <<: *backend-env
       EVENT_SERVICE_URL: http://event-service:8080
+      # Quét vé bằng khuôn mặt (docs/plans/face-service.md); "false" để chỉ dùng QR.
+      EVENTHUB_FACE_ENABLED: "true"
+      FACE_SERVICE_URL: http://face-service:8080
+      FACE_MATCH_TOKEN_SECRET: ${FACE_MATCH_TOKEN_SECRET:-eventhub-face-match-token-dev-secret-change-me}
       DB_HOST: ticket-db
       DB_NAME: eventhub_ticket
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
@@ -419,6 +433,40 @@ services:
     networks:
       - eventhub
 
+  # Python/FastAPI + ONNX Runtime CPU. Lần build đầu tải model (~280 MB buffalo_l, PyTorch CPU để chuyển model
+  # liveness sang ONNX) nên mất vài phút. Chỉ một instance: embedding cache trong RAM.
+  face-service:
+    image: eventhub/face-service:local
+    build:
+      context: .
+      dockerfile: face-service/Dockerfile
+    ports:
+      - "8087:8080"
+    environment:
+      <<: *keycloak-env
+      DB_HOST: face-db
+      DB_PORT: "3306"
+      DB_NAME: eventhub_face
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      INTERNAL_CLIENTS: eventhub-ticket-service
+      # Khóa AES-256 mã hóa embedding (32 byte base64). Giá trị này chỉ cho dev; đổi khóa = mọi người đăng ký lại.
+      FACE_EMBEDDING_KEY: ${FACE_EMBEDDING_KEY:-vWZrRAZMXpSzwQnh+akwtBs9/bVzzzCPMNUeerfRJJ8=}
+      FACE_CONSENT_VERSION: 2026-12-v1
+      # Ngưỡng khởi đầu, cần hiệu chỉnh trên bộ ảnh tự thu (docs/plans/face-service.md §7.2).
+      FACE_MATCH_THRESHOLD: "0.45"
+      FACE_MATCH_MARGIN: "0.08"
+      FACE_LIVENESS_THRESHOLD: "0.90"
+    depends_on:
+      face-db:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    mem_limit: 1536m
+    restart: unless-stopped
+    networks:
+      - eventhub
+
   api-gateway:
     image: eventhub/api-gateway:local
     build:
@@ -438,6 +486,7 @@ services:
       NOTIFICATION_SERVICE_URI: http://notification-service:8080
       ANALYTICS_SERVICE_URI: http://analytics-service:8080
       ANALYTICS_WS_URI: ws://analytics-service:8080
+      FACE_SERVICE_URI: http://face-service:8080
       GATEWAY_CORS_ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
     depends_on:
       keycloak:
@@ -453,6 +502,8 @@ services:
       notification-service:
         condition: service_started
       analytics-service:
+        condition: service_started
+      face-service:
         condition: service_started
     restart: unless-stopped
     networks:
@@ -471,6 +522,8 @@ services:
       # Trình duyệt gọi Gateway qua cổng đã publish trên máy, nên dùng localhost chứ không dùng api-gateway.
       NEXT_PUBLIC_API_BASE_URL: http://localhost:8080
       NEXT_TELEMETRY_DISABLED: "1"
+      # Hiện công tắc "Khuôn mặt" ở trang soát vé và mục Khuôn mặt trong tài khoản khách.
+      NEXT_PUBLIC_FACE_CHECKIN: "true"
     volumes:
       - ./front-end:/app
       - frontend_node_modules:/app/node_modules
@@ -497,6 +550,7 @@ volumes:
   order_mysql_data:
   notification_mysql_data:
   analytics_mysql_data:
+  face_mysql_data:
   frontend_node_modules:
   frontend_next:
   # Không còn dùng từ khi Gateway bỏ DB (2026-11-24); giữ khai báo để không xóa dữ liệu cũ.

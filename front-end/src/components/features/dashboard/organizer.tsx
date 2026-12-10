@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -47,6 +47,9 @@ import {
   Empty,
 } from "../shared";
 import { QrScanner } from "../ticket/qr-scanner";
+import { FACE_ENABLED, FaceCamera } from "../face/face-camera";
+import { ApiError } from "@/lib/api/errors";
+import type { FaceTicketOptionDto, GateScanDto } from "@/types/api";
 import { downloadCsv } from "./overview";
 import type { Event, EventStatus, TicketType, TierName } from "@/types";
 import { toast } from "sonner";
@@ -874,6 +877,52 @@ function gateFeedback(ok: boolean) {
   }
 }
 
+interface FaceSelection {
+  matchToken: string;
+  tickets: FaceTicketOptionDto[];
+  expiresAt: number;
+}
+
+/** Người vừa được nhận ra có nhiều vé: nhân viên chọn đúng vé của người đang đứng trước cổng. */
+function FaceTicketPicker({
+  selection,
+  busy,
+  onPick,
+  onCancel,
+}: {
+  selection: FaceSelection;
+  busy: boolean;
+  onPick: (ticketId: string) => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="panel" role="group" aria-label="Chọn vé">
+      <h3 className="font-semibold mb-1">Khách có {selection.tickets.length} vé, chọn vé của người đang ở cổng</h3>
+      <p className="muted text-xs mb-3">Lượt nhận diện hết hạn sau 60 giây.</p>
+      <div className="flex flex-col gap-2">
+        {selection.tickets.map((t) => (
+          <Button
+            key={t.ticketId}
+            type="button"
+            variant="secondary"
+            disabled={busy}
+            className="justify-between"
+            onClick={() => onPick(t.ticketId)}
+          >
+            <span>
+              {t.ticketTypeName} · Ghế {t.seatLabel}
+            </span>
+            <span className="muted">{t.holderName || "Chưa ghi tên"}</span>
+          </Button>
+        ))}
+      </div>
+      <Button type="button" variant="ghost" size="sm" className="mt-3" disabled={busy} onClick={onCancel}>
+        Hủy, quét lại
+      </Button>
+    </div>
+  );
+}
+
 /** Ô kết quả lớn ngay trên camera để nhân viên thấy ngay sau mỗi lượt quét. */
 function ScanBanner({ result }: { result: ScanResult | null }) {
   if (!result) return null;
@@ -925,6 +974,88 @@ export function Checkin() {
   const { busy, run } = useAction();
   const attendance = useEventAttendance(eventId || undefined);
   const inWindow = event && now ? canScan(event, now) : true;
+  const [mode, setMode] = useState<"qr" | "face">("qr");
+  const [selection, setSelection] = useState<FaceSelection | null>(null);
+  // matchToken hết hạn sau 60 giây ở server: bỏ hộp chọn vé cùng lúc để nhân viên quét lại.
+  useEffect(() => {
+    if (!selection) return;
+    const timer = setTimeout(() => setSelection(null), Math.max(0, selection.expiresAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [selection]);
+
+  const failTitle = action === "check-in" ? "Check-in thất bại" : "Check-out thất bại";
+  function scanFailed(error: unknown) {
+    setResult({
+      kind: "fail",
+      title: failTitle,
+      text: error instanceof Error ? error.message : "Không kiểm tra được vé.",
+      at: Date.now(),
+    });
+    gateFeedback(false);
+  }
+  function scanSucceeded(r: GateScanDto) {
+    const title = r.scanType === "CHECK_OUT" ? "Check-out thành công" : "Check-in thành công";
+    const who = [r.seatLabel && `Ghế ${r.seatLabel}`, r.holderName].filter(Boolean).join(" · ");
+    const text = [SCAN_TEXT[r.scanType] ?? "Đã cập nhật trạng thái vé.", who].filter(Boolean).join(" ");
+    setResult({ kind: "ok", title, text, at: Date.now() });
+    gateFeedback(true);
+    toast.success(title, { description: text });
+    setCode("");
+    setSelection(null);
+    void refresh(["analytics", "attendance", eventId]);
+  }
+
+  /** Quét mặt: người có nhiều vé thì hiện danh sách để chọn thay vì báo lỗi. */
+  function scanFace(images: Blob[]) {
+    if (busy || !images[0]) return;
+    if (!eventId) {
+      setResult({ kind: "fail", title: "Chưa chọn sự kiện", text: "Chọn sự kiện cần soát vé rồi quét lại.", at: Date.now() });
+      gateFeedback(false);
+      return;
+    }
+    setSelection(null);
+    setResult({ kind: "checking" });
+    return run(
+      async () => {
+        try {
+          return await ticketApi.scanFace(action, { image: images[0], eventId, gateId });
+        } catch (error) {
+          if (error instanceof ApiError && error.code === "FACE_MULTIPLE_TICKETS") {
+            setSelection({
+              matchToken: String(error.details.matchToken ?? ""),
+              tickets: (error.details.tickets as FaceTicketOptionDto[] | undefined) ?? [],
+              expiresAt: Date.now() + 60_000,
+            });
+            setResult(null);
+            return null;
+          }
+          scanFailed(error);
+          throw error;
+        }
+      },
+      (r) => {
+        if (r) scanSucceeded(r);
+      },
+    );
+  }
+
+  function selectTicket(ticketId: string) {
+    if (!selection) return;
+    const matchToken = selection.matchToken;
+    setResult({ kind: "checking" });
+    void run(
+      async () => {
+        try {
+          return await ticketApi.selectFaceTicket(action, { matchToken, ticketId });
+        } catch (error) {
+          setSelection(null);
+          scanFailed(error);
+          throw error;
+        }
+      },
+      scanSucceeded,
+    );
+  }
 
   function scan(value: string) {
     if (!value.trim() || busy) return;
@@ -944,25 +1075,11 @@ export function Checkin() {
             gateId,
           });
         } catch (error) {
-          setResult({
-            kind: "fail",
-            title: action === "check-in" ? "Check-in thất bại" : "Check-out thất bại",
-            text: error instanceof Error ? error.message : "Không kiểm tra được vé.",
-            at: Date.now(),
-          });
-          gateFeedback(false);
+          scanFailed(error);
           throw error;
         }
       },
-      (r) => {
-        const title = r.scanType === "CHECK_OUT" ? "Check-out thành công" : "Check-in thành công";
-        const text = SCAN_TEXT[r.scanType] ?? "Đã cập nhật trạng thái vé.";
-        setResult({ kind: "ok", title, text, at: Date.now() });
-        gateFeedback(true);
-        toast.success(title, { description: text });
-        setCode("");
-        void refresh(["analytics", "attendance", eventId]);
-      },
+      scanSucceeded,
     );
   }
 
@@ -1027,7 +1144,57 @@ export function Checkin() {
                 </button>
               ))}
             </div>
+            {FACE_ENABLED && (
+              <div className="tab-row" aria-label="Cách soát vé">
+                {(["qr", "face"] as const).map((m) => (
+                  <button
+                    key={m}
+                    className={mode === m ? "selected" : ""}
+                    onClick={() => {
+                      setMode(m);
+                      setResult(null);
+                      setSelection(null);
+                    }}
+                  >
+                    {m === "qr" ? "Mã QR" : "Khuôn mặt"}
+                  </button>
+                ))}
+              </div>
+            )}
             <ScanBanner result={result} />
+            {mode === "face" && FACE_ENABLED ? (
+              <>
+                {selection ? (
+                  <FaceTicketPicker
+                    selection={selection}
+                    busy={busy}
+                    onPick={selectTicket}
+                    onCancel={() => setSelection(null)}
+                  />
+                ) : (
+                  <FaceCamera
+                    facingMode="environment"
+                    actionLabel={action === "check-in" ? "Quét khuôn mặt để vào" : "Quét khuôn mặt để ra"}
+                    disabled={busy || !eventId}
+                    onCapture={scanFace}
+                  />
+                )}
+                {result?.kind === "fail" && (
+                  <Button type="button" variant="secondary" className="w-full mt-3" onClick={() => {
+                    setMode("qr");
+                    setResult(null);
+                  }}>
+                    <ScanLine size={16} />
+                    Chuyển sang quét QR
+                  </Button>
+                )}
+                <p className="muted text-xs mt-3">
+                  Chỉ nhận ra khách đã tự đăng ký khuôn mặt trong tài khoản và có vé hợp lệ của sự kiện này.
+                  Đối chiếu ghế và tên hiển thị sau khi quét.
+                </p>
+              </>
+            ) : (
+            <>
             <QrScanner onDetect={scan} disabled={busy} />
             <form
               onSubmit={(e) => {
@@ -1062,6 +1229,8 @@ export function Checkin() {
                     : "Xác nhận check-out"}
               </Button>
             </form>
+            </>
+            )}
           </section>
           <section>
             <div className="panel">

@@ -82,6 +82,8 @@ erDiagram
     CHAR(36) gate_id
     VARCHAR(10) scan_type
     TIMESTAMP scanned_at
+    VARCHAR(10) scan_method
+    DECIMAL(5_4) match_score
   }
   outbox_events {
     CHAR(36) id PK

@@ -120,6 +120,10 @@ public class SecurityConfig {
                         // C07 (thiết bị cổng) chưa chốt: tạm cho ORGANIZER chủ sự kiện và ADMIN quét vé.
                         .requestMatchers(HttpMethod.POST, "/api/v1/gate/check-in", "/api/v1/gate/check-out")
                         .hasAnyRole("ORGANIZER", "ADMIN")
+                        // Quét bằng khuôn mặt: cùng quyền với QR (docs/plans/face-service.md).
+                        .requestMatchers(HttpMethod.POST, "/api/v1/gate/check-in/face", "/api/v1/gate/check-out/face",
+                                "/api/v1/gate/check-in/face/select", "/api/v1/gate/check-out/face/select")
+                        .hasAnyRole("ORGANIZER", "ADMIN")
                         // Order: giữ/xác nhận/nhả chỗ và hủy vé theo đơn.
                         .requestMatchers(HttpMethod.POST, "/internal/reservations", "/internal/reservations/*/confirm",
                                 "/internal/reservations/*/release", "/internal/tickets/cancel-by-order/*")

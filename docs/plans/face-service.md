@@ -1,6 +1,6 @@
 # Plan face-service — check-in bằng khuôn mặt
 
-Ngày 2026-12-10. **Trạng thái: đề xuất, chưa code, chưa có mã C.** Khi chủ dự án chốt các mục ở [§13](#13-quyết-định-cần-chủ-dự-án-chốt), thêm một dòng C24 vào [project-clarifications](../project-clarifications.md) rồi mới triển khai.
+Ngày 2026-12-10. **Trạng thái: chủ dự án đồng ý toàn bộ đề xuất §13 ngày 2026-12-10 (C24); đã code F1–F2 và chặn trùng mặt (D5), xem [§15](#15-trạng-thái-triển-khai-2026-12-10).**
 
 Nguồn đối chiếu: [plan Ticket](ticket-service.md) (`GateService`, C07 khung giờ quét), [OpenAPI Ticket](../api/ticket-service-openapi.yaml), [Kafka](../kafka/events.md) (`ticket.checked-in/out`), [API Gateway](api-gateway.md), code `GateServiceImpl`, `Ticket`, `front-end/src/components/features/ticket/qr-scanner.tsx`.
 
@@ -373,3 +373,22 @@ Theo quy ước hiện hành (không thêm file test), kiểm bằng script HTTP
 11. Tắt face-service → `FACE_SERVICE_UNAVAILABLE`; quét QR vẫn bình thường.
 12. Xóa mặt → quét mặt ở cổng `FACE_NOT_MATCHED` ngay lập tức (cache RAM đã xóa).
 13. Log của ticket-service, face-service và Gateway không có ảnh, embedding hay `matchToken`.
+
+## 15. Trạng thái triển khai (2026-12-10)
+
+Chủ dự án đồng ý các đề xuất D1–D7 ở §13. Code nằm ở `face-service/`, `ticket-service`, `api-gateway`, `docker-compose.yml`, `front-end`.
+
+| Mục | Trạng thái |
+|---|---|
+| face-service | Đã code: FastAPI, ONNX Runtime CPU tự cài SCRFD + ArcFace (không dùng gói `insightface` để khỏi biên dịch C++), liveness MiniFASNet chuyển sang ONNX lúc build image, MySQL `eventhub_face` (migration `face-service/migrations`), embedding mã hóa AES-256-GCM với AAD là `user_id`, cache RAM một instance |
+| Đăng ký mặt | Đã code 1–3 ảnh (frontend chụp 3 khung cách nhau 300 ms), kiểm cùng một người, liveness, chặn một mặt nhiều tài khoản (D5, bật bằng `FACE_DUPLICATE_CHECK`), nhật ký đồng ý |
+| Ticket | Đã code: Flyway `V2__face_scan.sql`, `GateScanSupport` dùng chung cho QR và mặt, `FaceGateService`, `FaceClient`, `FaceMatchTokens`, 4 endpoint `/gate/*/face*`, giới hạn 30 lần/phút mỗi người quét, cờ `eventhub.face.enabled` |
+| Gateway | Đã thêm route `face-service` và 4 đường quét mặt vào route `ticket-service`, luật quyền tương ứng |
+| Frontend | Đã code: mục "Check-in bằng khuôn mặt" ở trang tài khoản (chỉ CUSTOMER), công tắc "Mã QR / Khuôn mặt" ở trang soát vé, hộp chọn vé khi nhiều vé, nút chuyển sang QR khi thất bại. Bật bằng `NEXT_PUBLIC_FACE_CHECKIN=true` |
+| Chưa làm | MediaPipe phát hiện mặt trong trình duyệt và tự chụp (F3); hiệu chỉnh ngưỡng trên bộ ảnh thật và bảng FAR/FRR; chỉ số vận hành (F4); trường `scanMethod` trong Kafka (§6.5, cố ý chưa đổi) |
+
+Khác với bản thiết kế ở trên:
+
+- Bước 3.2 kiểm quyền + khung giờ trước khi lấy ứng viên, đúng như thiết kế; thêm bước giới hạn tần suất trước cả kiểm quyền.
+- Model tải từ GitHub release của InsightFace và repo Silent-Face-Anti-Spoofing (`--depth 1`) lúc build, **chưa ghim SHA-256** như §7.1; nên ghim sau lần build đầu.
+- Ngưỡng `T_match` 0.45, `T_margin` 0.08, `T_live` 0.90 là giá trị khởi đầu, **chưa hiệu chỉnh**.

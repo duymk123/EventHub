@@ -2,7 +2,7 @@
 import { api } from "./client";
 import type {
   AnalyticsOverviewDto, AttendanceDto, AuthPage, CategoryDto, CreateOrderDto, EventAnalyticsRowDto, EventDto,
-  EventRequestDto, EventStatusDto, EventSummaryDto, GateScanDto, NotificationDto, OrderDto, PaymentDto, ProfileDto,
+  EventRequestDto, EventStatusDto, EventSummaryDto, FaceProfileDto, GateScanDto, NotificationDto, OrderDto, PaymentDto, ProfileDto,
   QrDto, ReconciliationDto, RefundDto, RefundStatusDto, SalesReportDto, SeatMapDto, SpringPage, TemplateDto,
   TemporaryPasswordDto, TicketDto, TicketTypeDto, UserDetailDto, UserDto,
 } from "@/types/api";
@@ -90,6 +90,31 @@ export const ticketApi = {
   qr: (id: string) => api<QrDto>(`/tickets/${id}/qr`),
   scan: (kind: "check-in" | "check-out", body: { qrCodeValue: string; eventId: string; gateId: string }) =>
     api<GateScanDto>(`/gate/${kind}`, { method: "POST", body }),
+  /** Quét khuôn mặt; người có nhiều vé → ApiError FACE_MULTIPLE_TICKETS với details.matchToken/tickets. */
+  scanFace: (kind: "check-in" | "check-out", input: { image: Blob; eventId: string; gateId: string }) => {
+    const form = new FormData();
+    form.append("image", input.image, "gate.jpg");
+    return api<GateScanDto>(`/gate/${kind}/face`, {
+      method: "POST",
+      body: form,
+      query: { eventId: input.eventId, gateId: input.gateId },
+    });
+  },
+  selectFaceTicket: (kind: "check-in" | "check-out", body: { matchToken: string; ticketId: string }) =>
+    api<GateScanDto>(`/gate/${kind}/face/select`, { method: "POST", body }),
+};
+
+// ---------------------------------------------------------------- Face (khách tự đăng ký khuôn mặt)
+export const faceApi = {
+  mine: () => api<FaceProfileDto>("/faces/me"),
+  enroll: (images: Blob[], consentVersion: string) => {
+    const form = new FormData();
+    images.forEach((image, i) => form.append("images", image, `face-${i + 1}.jpg`));
+    form.append("consent", "true");
+    form.append("consentVersion", consentVersion);
+    return api<{ enrolledAt: string; modelVersion: string }>("/faces/me", { method: "POST", body: form });
+  },
+  remove: () => api<void>("/faces/me", { method: "DELETE" }),
 };
 
 // ---------------------------------------------------------------- Order

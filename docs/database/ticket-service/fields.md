@@ -117,6 +117,8 @@ Một dòng cho một lần chuyển trạng thái vào/ra hợp lệ. DDL khôn
 | `gate_id` | CHAR(36), bắt buộc | Mã cổng/thiết bị thực hiện quét. Không có bảng gates/FK: C07 chốt quét bằng tài khoản ORGANIZER/ADMIN, gateId là UUID chọn trên trang quét. | UUID cổng A |
 | `scan_type` | VARCHAR(10), bắt buộc | Loại hành động: CHECK_IN vào, CHECK_OUT ra; được CHECK trong DDL. | `CHECK_OUT` |
 | `scanned_at` | TIMESTAMP, bắt buộc | Thời điểm quét được ghi nhận trong nghiệp vụ. Kafka và Analytics dùng thời điểm này để phản ánh hành động gốc. | `2026-11-15T14:00:00Z` |
+| `scan_method` | VARCHAR(10), bắt buộc, mặc định `QR` | Cách soát: QR trên vé hoặc FACE nhận diện khuôn mặt chủ vé (C24, Flyway V2). | `FACE` |
+| `match_score` | DECIMAL(5,4), null được | Điểm khớp cosine của face-service khi quét mặt; null với QR. Dùng để xem lại và hiệu chỉnh ngưỡng. | `0.6123` |
 
 Vé có status là trạng thái hiện tại; ticket_scans là lịch sử đã xảy ra. Cập nhật trạng thái và thêm log phải cùng transaction. Không có cột checked_in_at trực tiếp trên tickets trong DDL này.
 

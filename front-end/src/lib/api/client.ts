@@ -79,7 +79,7 @@ function buildUrl(path: string, query?: RequestOptions["query"]) {
 async function toApiError(res: Response): Promise<ApiError> {
   try {
     const body = (await res.json()) as { code?: string; takenSeatIds?: string[] };
-    if (body?.code) return new ApiError(body.code, body.takenSeatIds ?? [], res.status);
+    if (body?.code) return new ApiError(body.code, body.takenSeatIds ?? [], res.status, body);
   } catch {
     /* Body không phải ErrorResponse. */
   }
@@ -93,13 +93,15 @@ async function toApiError(res: Response): Promise<ApiError> {
 
 async function send(path: string, options: RequestOptions, withToken: boolean): Promise<Response> {
   const headers: Record<string, string> = { Accept: "application/json", ...(options.headers ?? {}) };
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  // FormData (ảnh khuôn mặt): để trình duyệt tự đặt Content-Type multipart kèm boundary.
+  const multipart = options.body instanceof FormData;
+  if (options.body !== undefined && !multipart) headers["Content-Type"] = "application/json";
   if (withToken && accessToken) headers.Authorization = `Bearer ${accessToken}`;
   try {
     return await fetch(buildUrl(path, options.query), {
       method: options.method ?? "GET",
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : multipart ? (options.body as FormData) : JSON.stringify(options.body),
       credentials: "include",
       signal: options.signal,
     });

@@ -1,5 +1,6 @@
 package com.eventhub.ticket.entity;
 
+import com.eventhub.ticket.common.ScanMethod;
 import com.eventhub.ticket.common.ScanType;
 
 import jakarta.persistence.Column;
@@ -19,6 +20,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -37,4 +39,9 @@ public class TicketScan {
     private ScanType scanType;
     @Column(name = "scanned_at", nullable = false, updatable = false)
     private Instant scannedAt;
+    @Enumerated(EnumType.STRING) @JdbcTypeCode(SqlTypes.VARCHAR) @Column(name = "scan_method", nullable = false, length = 10)
+    private ScanMethod scanMethod = ScanMethod.QR;
+    /** Điểm khớp cosine khi quét mặt; null với QR. */
+    @Column(name = "match_score", precision = 5, scale = 4)
+    private BigDecimal matchScore;
 }

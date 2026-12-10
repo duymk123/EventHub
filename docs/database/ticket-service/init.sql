@@ -97,7 +97,8 @@ CREATE TABLE tickets (
   CHECK (status IN ('ISSUED','CHECKED_IN','CHECKED_OUT','CANCELLED')),
   INDEX idx_tickets_owner (owner_user_id, issued_at),
   INDEX idx_tickets_order (order_id),
-  INDEX idx_tickets_seat (seat_id)
+  INDEX idx_tickets_seat (seat_id),
+  INDEX idx_tickets_type_status_owner (ticket_type_id, status, owner_user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE ticket_scans (
@@ -106,8 +107,11 @@ CREATE TABLE ticket_scans (
   gate_id CHAR(36) NOT NULL,
   scan_type VARCHAR(10) NOT NULL,
   scanned_at TIMESTAMP NOT NULL,
+  scan_method VARCHAR(10) NOT NULL DEFAULT 'QR',
+  match_score DECIMAL(5,4) NULL,
   FOREIGN KEY (ticket_id) REFERENCES tickets(id),
   CHECK (scan_type IN ('CHECK_IN','CHECK_OUT')),
+  CHECK (scan_method IN ('QR','FACE')),
   INDEX idx_scan_ticket (ticket_id, scanned_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

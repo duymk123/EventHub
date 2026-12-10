@@ -130,6 +130,25 @@ export interface GateScanDto {
   status: TicketStatus;
   scanType: "CHECK_IN" | "CHECK_OUT";
   scannedAt: string;
+  scanMethod?: "QR" | "FACE";
+  seatLabel?: string;
+  holderName?: string | null;
+}
+
+/** Một vé để nhân viên chọn khi người được nhận ra có nhiều vé (lỗi FACE_MULTIPLE_TICKETS). */
+export interface FaceTicketOptionDto {
+  ticketId: string;
+  ticketTypeName: string;
+  seatLabel: string;
+  holderName?: string | null;
+}
+
+export interface FaceProfileDto {
+  enrolled: boolean;
+  enrolledAt: string | null;
+  consentVersion: string | null;
+  modelVersion: string | null;
+  currentConsentVersion: string;
 }
 
 // ---------------------------------------------------------------- Order

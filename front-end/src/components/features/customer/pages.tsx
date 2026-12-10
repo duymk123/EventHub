@@ -59,6 +59,8 @@ import {
   Disclosure,
 } from "../shared";
 import { QrImage, downloadQr } from "../ticket/qr-image";
+import { FACE_ENABLED } from "../face/face-camera";
+import { FaceEnrollment } from "../face/face-enrollment";
 import type { Event, Ticket, Order } from "@/types";
 import { toast } from "sonner";
 
@@ -792,6 +794,7 @@ function ProfileForm({
           </Button>
         </form>
       </div>
+      {FACE_ENABLED && user?.role === "CUSTOMER" && <FaceEnrollment />}
       <PasswordForm />
     </div>
   );

@@ -1,0 +1,152 @@
+"use client";
+// Camera chụp khuôn mặt cho đăng ký (trang tài khoản) và quét mặt ở cổng. Chỉ chụp khi người dùng bấm nút; ảnh
+// gửi đi là JPEG cạnh dài 640px, không lưu lại trên trình duyệt (docs/plans/face-service.md §10).
+import { useEffect, useRef, useState } from "react";
+import { Camera, CameraOff, ScanFace } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cameraError, type CameraState } from "../ticket/qr-scanner";
+
+const MESSAGES: Record<CameraState, string> = {
+  off: "Bật camera để chụp khuôn mặt.",
+  starting: "Đang mở camera... Nếu trình duyệt hỏi quyền camera, hãy chọn Cho phép.",
+  on: "Nhìn thẳng camera, đứng nơi đủ sáng, chỉ một người trong khung hình.",
+  unsupported: "Trình duyệt này không hỗ trợ camera. Dùng Chrome, Edge hoặc Firefox bản mới.",
+  insecure: "Camera chỉ mở được trên trang bảo mật (http://localhost:3000 hoặc https://).",
+  denied: "Chưa được cấp quyền camera. Bấm biểu tượng camera trên thanh địa chỉ, chọn Cho phép rồi thử lại.",
+  "no-camera": "Không tìm thấy camera trên thiết bị này.",
+  busy: "Camera đang được ứng dụng khác dùng. Tắt ứng dụng đó rồi thử lại.",
+  error: "Không mở được camera. Hãy thử lại.",
+};
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Chụp khung hình hiện tại thành JPEG cạnh dài tối đa 640px. */
+function grab(video: HTMLVideoElement, canvas: HTMLCanvasElement): Promise<Blob> {
+  const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+  canvas.width = Math.round(video.videoWidth * scale);
+  canvas.height = Math.round(video.videoHeight * scale);
+  canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("capture failed"))), "image/jpeg", 0.85),
+  );
+}
+
+export function FaceCamera({
+  onCapture,
+  actionLabel,
+  frames = 1,
+  facingMode = "user",
+  disabled = false,
+}: {
+  /** Nhận các ảnh đã chụp; trả Promise để nút bị khóa tới khi xử lý xong. */
+  onCapture: (images: Blob[]) => unknown;
+  actionLabel: string;
+  /** Số khung hình chụp liên tiếp, cách nhau 300ms (đăng ký dùng 3). */
+  frames?: number;
+  facingMode?: "user" | "environment";
+  disabled?: boolean;
+}) {
+  const video = useRef<HTMLVideoElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const [state, setState] = useState<CameraState>("off");
+  const [capturing, setCapturing] = useState(false);
+
+  function release() {
+    stream.current?.getTracks().forEach((t) => t.stop());
+    stream.current = null;
+  }
+
+  async function start() {
+    if (!window.isSecureContext) return setState("insecure");
+    if (!navigator.mediaDevices?.getUserMedia) return setState("unsupported");
+    setState("starting");
+    try {
+      stream.current = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      });
+      if (video.current) {
+        video.current.srcObject = stream.current;
+        await video.current.play();
+      }
+      setState("on");
+    } catch (error) {
+      release();
+      setState(cameraError(error));
+    }
+  }
+
+  async function capture() {
+    if (!video.current || !canvas.current || video.current.readyState < 2) return;
+    setCapturing(true);
+    try {
+      const images: Blob[] = [];
+      for (let i = 0; i < frames; i++) {
+        if (i > 0) await sleep(300);
+        images.push(await grab(video.current, canvas.current));
+      }
+      await onCapture(images);
+    } finally {
+      setCapturing(false);
+    }
+  }
+
+  useEffect(() => () => release(), []);
+
+  const on = state === "on";
+  return (
+    <div className="scanner-preview">
+      <video
+        ref={video}
+        muted
+        playsInline
+        aria-label="Camera chụp khuôn mặt"
+        // Camera trước hiển thị như gương cho dễ canh mặt; ảnh gửi đi không bị lật.
+        style={{
+          display: on ? "block" : "none",
+          width: "100%",
+          borderRadius: 12,
+          transform: facingMode === "user" ? "scaleX(-1)" : undefined,
+        }}
+      />
+      <canvas ref={canvas} hidden />
+      {!on && <ScanFace size={90} strokeWidth={1} />}
+      <span role="status">{MESSAGES[state]}</span>
+      <div className="mt-3 flex flex-wrap justify-center gap-2">
+        {on ? (
+          <>
+            <Button type="button" size="sm" disabled={disabled || capturing} onClick={() => void capture()}>
+              <ScanFace size={15} />
+              {capturing ? "Đang chụp..." : actionLabel}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                release();
+                setState("off");
+              }}
+            >
+              <CameraOff size={15} />
+              Tắt camera
+            </Button>
+          </>
+        ) : (
+          state !== "unsupported" &&
+          state !== "insecure" &&
+          state !== "starting" && (
+            <Button type="button" size="sm" onClick={() => void start()}>
+              <Camera size={15} />
+              {state === "off" ? "Bật camera" : "Thử lại"}
+            </Button>
+          )
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Bật bằng NEXT_PUBLIC_FACE_CHECKIN=true (docker-compose đặt sẵn) khi backend bật eventhub.face.enabled. */
+export const FACE_ENABLED = process.env.NEXT_PUBLIC_FACE_CHECKIN === "true";

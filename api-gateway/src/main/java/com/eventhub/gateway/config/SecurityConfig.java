@@ -97,6 +97,14 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET, "/api/v1/tickets/me", "/api/v1/tickets/*/qr").hasRole(CUSTOMER)
                         .pathMatchers(HttpMethod.POST, "/api/v1/gate/check-in", "/api/v1/gate/check-out")
                         .hasAnyRole(ORGANIZER, ADMIN)
+                        .pathMatchers(HttpMethod.POST, "/api/v1/gate/check-in/face", "/api/v1/gate/check-out/face",
+                                "/api/v1/gate/check-in/face/select", "/api/v1/gate/check-out/face/select")
+                        .hasAnyRole(ORGANIZER, ADMIN)
+
+                        // ---- Face (khách tự đăng ký/xóa khuôn mặt)
+                        .pathMatchers(HttpMethod.GET, "/api/v1/faces/me").hasRole(CUSTOMER)
+                        .pathMatchers(HttpMethod.POST, "/api/v1/faces/me").hasRole(CUSTOMER)
+                        .pathMatchers(HttpMethod.DELETE, "/api/v1/faces/me").hasRole(CUSTOMER)
 
                         // ---- Order (IPN VNPay public, tin cậy bằng chữ ký HMAC tại Order)
                         .pathMatchers(HttpMethod.GET, "/api/v1/payments/vnpay/ipn").permitAll()

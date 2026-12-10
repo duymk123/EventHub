@@ -90,6 +90,8 @@ Schema/kiểu/NULL/unique: [DDL](docs/database/ticket-service/init.sql), [ERD](d
 | GET | `/tickets/{id}/qr` | Lấy QR của vé | Mục tiêu V2 |
 | POST | `/gate/check-in` | Check-in bằng QR | Mục tiêu V2 |
 | POST | `/gate/check-out` | Check-out bằng QR | Mục tiêu V2 |
+| POST | `/gate/check-in/face`, `/gate/check-out/face` | Check-in/out bằng khuôn mặt (C24), multipart ảnh + query eventId/gateId | Đã có 2026-12-10 |
+| POST | `/gate/check-in/face/select`, `/gate/check-out/face/select` | Chọn vé sau `FACE_MULTIPLE_TICKETS` | Đã có 2026-12-10 |
 | POST | `/internal/reservations` | Reserve Ticket (Order Service gọi) | Mục tiêu V2 |
 | POST | `/internal/reservations/{id}/confirm` | Confirm Reservation và phát hành vé | Mục tiêu V2 |
 | POST | `/internal/reservations/{id}/release` | Release Reservation | Mục tiêu V2 |
@@ -151,6 +153,21 @@ Schema/kiểu/NULL/unique: [DDL](docs/database/analytics-service/init.sql), [ERD
 | GET | `/analytics/events/{id}/sales` | Báo cáo doanh số theo khoảng thời gian | Mục tiêu V2 |
 | GET | `/analytics/events/{id}/attendance` | Số người đang có mặt | Mục tiêu V2 |
 | GET | `/analytics/events/{id}/dashboard` | Snapshot ban đầu trước khi subscribe WS | Mục tiêu V2 |
+
+## face-service
+
+Database: eventhub_face (migration `face-service/migrations`). Python/FastAPI + ONNX Runtime CPU, cổng 8087. Quyết định [C24](docs/project-clarifications.md), thiết kế và trạng thái ở [plan face-service](docs/plans/face-service.md).
+
+Khách tự đăng ký khuôn mặt (opt-in) để check-in không cần QR. Chỉ lưu embedding đã mã hóa AES-256-GCM, không lưu ảnh. Service không biết vé/sự kiện: ticket-service gửi ảnh cổng kèm danh sách chủ vé hợp lệ của sự kiện, face-service trả user khớp (ngưỡng + khoảng cách top1/top2 + liveness), ticket-service tự CAS trạng thái vé như QR. Không phát hay nghe Kafka.
+
+[OpenAPI](docs/api/face-service-openapi.yaml).
+
+| Method | Đường dẫn | Mục đích | Trạng thái |
+|---|---|---|---|
+| GET | `/api/v1/faces/me` | Trạng thái khuôn mặt của tôi (CUSTOMER) | Đã có 2026-12-10 |
+| POST | `/api/v1/faces/me` | Đăng ký/đăng ký lại, 1–3 ảnh + đồng ý theo phiên bản | Đã có 2026-12-10 |
+| DELETE | `/api/v1/faces/me` | Xóa dữ liệu khuôn mặt, hiệu lực ngay | Đã có 2026-12-10 |
+| POST | `/internal/faces/identify` | Ticket hỏi ảnh là ai trong danh sách ứng viên (client_credentials `eventhub-ticket-service`) | Đã có 2026-12-10 |
 
 ## Kafka và luồng phối hợp
 

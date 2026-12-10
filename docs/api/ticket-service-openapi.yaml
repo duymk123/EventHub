@@ -295,6 +295,179 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /gate/check-in/face:
+    post:
+      tags:
+      - Gate
+      operationId: checkInByFace
+      summary: Check-in bằng khuôn mặt (C24)
+      description: 'Cùng quyền và khung giờ như QR, kiểm trước khi nhận diện. Ticket lấy chủ các vé ISSUED của sự kiện làm ứng viên, gửi ảnh và ứng viên tới face-service. Khớp một người có đúng một vé ISSUED → CAS ISSUED → CHECKED_IN như QR, ticket_scans.scan_method = FACE kèm match_score. Nhiều vé → 409 FACE_MULTIPLE_TICKETS kèm matchToken (hạn 60 giây) và tickets để chọn bằng /gate/check-in/face/select. Tắt bằng eventhub.face.enabled=false thì 404. Giới hạn 30 lần/phút mỗi người quét.'
+      security:
+      - gateAuth: []
+      parameters:
+      - $ref: '#/components/parameters/FaceEventId'
+      - $ref: '#/components/parameters/FaceGateId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FaceScanForm'
+      responses:
+        '200':
+          description: Check-in thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GateScanResponse'
+        '400':
+          description: FACE_IMAGE_INVALID, FACE_LIVENESS_FAILED hoặc FACE_NOT_MATCHED (không khớp chủ vé hợp lệ nào hoặc không đủ chắc chắn)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: FACE_MULTIPLE_TICKETS (kèm matchToken, tickets), INVALID_TICKET_STATE hoặc SCAN_OUTSIDE_EVENT_TIME
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: FACE_SERVICE_UNAVAILABLE (không bao giờ đổi thành FACE_NOT_MATCHED) hoặc EVENT_SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /gate/check-in/face/select:
+    post:
+      tags:
+      - Gate
+      operationId: checkInByFaceSelect
+      summary: Chọn vé sau FACE_MULTIPLE_TICKETS (check-in)
+      description: matchToken phải do chính người quét nhận được, còn hạn, cùng loại quét; ticketId phải thuộc người đã được nhận ra và đúng sự kiện. Kiểm lại quyền và khung giờ; CAS như QR.
+      security:
+      - gateAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FaceSelectRequest'
+      responses:
+        '200':
+          description: Check-in thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GateScanResponse'
+        '400':
+          description: FACE_MATCH_TOKEN_INVALID hoặc VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: INVALID_TICKET_STATE hoặc SCAN_OUTSIDE_EVENT_TIME
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /gate/check-out/face:
+    post:
+      tags:
+      - Gate
+      operationId: checkOutByFace
+      summary: Check-out bằng khuôn mặt (C24)
+      description: Như /gate/check-in/face nhưng ứng viên là chủ các vé CHECKED_IN và CAS CHECKED_IN → CHECKED_OUT.
+      security:
+      - gateAuth: []
+      parameters:
+      - $ref: '#/components/parameters/FaceEventId'
+      - $ref: '#/components/parameters/FaceGateId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FaceScanForm'
+      responses:
+        '200':
+          description: Check-out thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GateScanResponse'
+        '400':
+          description: FACE_IMAGE_INVALID, FACE_LIVENESS_FAILED hoặc FACE_NOT_MATCHED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: FACE_MULTIPLE_TICKETS, INVALID_TICKET_STATE hoặc SCAN_OUTSIDE_EVENT_TIME
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: TOO_MANY_REQUESTS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: FACE_SERVICE_UNAVAILABLE hoặc EVENT_SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /gate/check-out/face/select:
+    post:
+      tags:
+      - Gate
+      operationId: checkOutByFaceSelect
+      summary: Chọn vé sau FACE_MULTIPLE_TICKETS (check-out)
+      security:
+      - gateAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FaceSelectRequest'
+      responses:
+        '200':
+          description: Check-out thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GateScanResponse'
+        '400':
+          description: FACE_MATCH_TOKEN_INVALID hoặc VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: INVALID_TICKET_STATE hoặc SCAN_OUTSIDE_EVENT_TIME
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /internal/reservations:
     post:
       tags:
@@ -611,6 +784,24 @@ components:
     ReservationId:
       name: id
       in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        minLength: 36
+        maxLength: 36
+    FaceEventId:
+      name: eventId
+      in: query
+      required: true
+      schema:
+        type: string
+        format: uuid
+        minLength: 36
+        maxLength: 36
+    FaceGateId:
+      name: gateId
+      in: query
       required: true
       schema:
         type: string
@@ -1103,6 +1294,58 @@ components:
         scannedAt:
           type: string
           format: date-time
+        scanMethod:
+          type: string
+          enum:
+          - QR
+          - FACE
+        seatLabel:
+          type: string
+          example: B-07
+          description: Để nhân viên cổng đối chiếu bằng mắt
+        holderName:
+          type: string
+          nullable: true
+    FaceScanForm:
+      type: object
+      required:
+      - image
+      properties:
+        image:
+          type: string
+          format: binary
+          description: JPEG/PNG tối đa 1 MB, khuyến nghị cạnh dài 640 px. Không được lưu hay ghi log.
+    FaceSelectRequest:
+      type: object
+      required:
+      - matchToken
+      - ticketId
+      properties:
+        matchToken:
+          type: string
+          maxLength: 2048
+        ticketId:
+          type: string
+          format: uuid
+          minLength: 36
+          maxLength: 36
+    FaceTicketOption:
+      type: object
+      properties:
+        ticketId:
+          type: string
+          format: uuid
+        ticketTypeName:
+          type: string
+          enum:
+          - VIP
+          - PREMIUM
+          - STANDARD
+        seatLabel:
+          type: string
+        holderName:
+          type: string
+          nullable: true
     CancelResponse:
       type: object
       properties:
@@ -1141,6 +1384,14 @@ components:
           items:
             type: string
             format: uuid
+        matchToken:
+          type: string
+          description: Chỉ có khi code = FACE_MULTIPLE_TICKETS (C24); hạn 60 giây, gửi lại cùng ticketId ở /gate/{check-in|check-out}/face/select.
+        tickets:
+          type: array
+          description: Chỉ có khi code = FACE_MULTIPLE_TICKETS (C24) — các vé hợp lệ của người vừa được nhận ra.
+          items:
+            $ref: '#/components/schemas/FaceTicketOption'
 x-source: BC_32_V2 §2.2–2.3 + xác nhận trực tiếp chủ dự án
 x-implementation-status: implemented-2026-11-23 (seats C12, Flyway C15, giữ ghế 10 phút C16, ngừng bán C17, khung giờ quét C07)
 x-open-decisions: ../project-clarifications.md

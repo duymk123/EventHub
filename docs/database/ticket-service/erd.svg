@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2280" height="1549" viewBox="0 0 2280 1549" role="img" aria-labelledby="title desc">
 <title id="title">ticket-service — UUID CHAR(36)</title>
-<desc id="desc">Reference ERD generated from init.sql, SHA-256 277bbb3f530289773615980dfa8e7e43a47f98237a9e6b20943fc17523c7087e. Every application primary key and ID reference is UUID CHAR(36); only local physical foreign keys are connected.</desc>
+<desc id="desc">Reference ERD generated from init.sql, SHA-256 c284c4e386a27a7bb302a21c9462b1b7dae2ad67eae352f3b84e8858cd04b9d7. Every application primary key and ID reference is UUID CHAR(36); only local physical foreign keys are connected.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#617891"/></marker></defs>
 <rect width="100%" height="100%" fill="white"/>
 <text x="65" y="65" font-family="Segoe UI,Arial,sans-serif" font-size="36" font-weight="700" fill="#163453">TICKET SERVICE | UUID CHAR(36)</text>
@@ -85,7 +85,7 @@
 <text data-column="issued_at" x="81" y="1405" font-family="Consolas,monospace" font-size="20" fill="#172b4d">issued_at</text><text x="505" y="1405" font-family="Consolas,monospace" font-size="20" fill="#172b4d">TIMESTAMP</text>
 <text data-column="cancelled_at" x="81" y="1436" font-family="Consolas,monospace" font-size="20" fill="#172b4d">cancelled_at</text><text x="505" y="1436" font-family="Consolas,monospace" font-size="20" fill="#172b4d">TIMESTAMP</text>
 </g>
-<g data-table="ticket_scans"><rect x="815" y="1017" width="650" height="215" fill="white" stroke="#c3d0dd" stroke-width="2"/>
+<g data-table="ticket_scans"><rect x="815" y="1017" width="650" height="277" fill="white" stroke="#c3d0dd" stroke-width="2"/>
 <rect x="815" y="1017" width="650" height="48" fill="#163453"/>
 <text x="833" y="1050" font-family="Segoe UI,Arial,sans-serif" font-size="25" font-weight="700" fill="white">ticket_scans</text>
 <text data-column="id" x="831" y="1095" font-family="Consolas,monospace" font-size="20" fill="#08775d">id [PK]</text><text x="1255" y="1095" font-family="Consolas,monospace" font-size="20" fill="#08775d">CHAR(36)</text>
@@ -93,6 +93,8 @@
 <text data-column="gate_id" x="831" y="1157" font-family="Consolas,monospace" font-size="20" fill="#08775d">gate_id</text><text x="1255" y="1157" font-family="Consolas,monospace" font-size="20" fill="#08775d">CHAR(36)</text>
 <text data-column="scan_type" x="831" y="1188" font-family="Consolas,monospace" font-size="20" fill="#172b4d">scan_type</text><text x="1255" y="1188" font-family="Consolas,monospace" font-size="20" fill="#172b4d">VARCHAR(10)</text>
 <text data-column="scanned_at" x="831" y="1219" font-family="Consolas,monospace" font-size="20" fill="#172b4d">scanned_at</text><text x="1255" y="1219" font-family="Consolas,monospace" font-size="20" fill="#172b4d">TIMESTAMP</text>
+<text data-column="scan_method" x="831" y="1250" font-family="Consolas,monospace" font-size="20" fill="#172b4d">scan_method</text><text x="1255" y="1250" font-family="Consolas,monospace" font-size="20" fill="#172b4d">VARCHAR(10)</text>
+<text data-column="match_score" x="831" y="1281" font-family="Consolas,monospace" font-size="20" fill="#172b4d">match_score</text><text x="1255" y="1281" font-family="Consolas,monospace" font-size="20" fill="#172b4d">DECIMAL(5,4)</text>
 </g>
 <g data-table="outbox_events"><rect x="1565" y="150" width="650" height="277" fill="white" stroke="#c3d0dd" stroke-width="2"/>
 <rect x="1565" y="150" width="650" height="48" fill="#163453"/>
@@ -105,5 +107,5 @@
 <text data-column="created_at" x="1581" y="383" font-family="Consolas,monospace" font-size="20" fill="#172b4d">created_at</text><text x="2005" y="383" font-family="Consolas,monospace" font-size="20" fill="#172b4d">TIMESTAMP</text>
 <text data-column="published_at" x="1581" y="414" font-family="Consolas,monospace" font-size="20" fill="#172b4d">published_at</text><text x="2005" y="414" font-family="Consolas,monospace" font-size="20" fill="#172b4d">TIMESTAMP</text>
 </g>
-<text x="65" y="1514" font-family="Segoe UI,Arial,sans-serif" font-size="21" fill="#52657d">Mũi tên: cha → con, chỉ FK nội bộ. DDL SHA-256: 277bbb3f53028977</text>
+<text x="65" y="1514" font-family="Segoe UI,Arial,sans-serif" font-size="21" fill="#52657d">Mũi tên: cha → con, chỉ FK nội bộ. DDL SHA-256: c284c4e386a27a7b</text>
 </svg>

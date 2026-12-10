@@ -90,10 +90,10 @@ async function readImageFile(file: File, canvas: HTMLCanvasElement): Promise<str
   }
 }
 
-type CameraState = "off" | "starting" | "on" | "unsupported" | "insecure" | "denied" | "no-camera" | "busy" | "error";
+export type CameraState = "off" | "starting" | "on" | "unsupported" | "insecure" | "denied" | "no-camera" | "busy" | "error";
 
 /** Đổi lỗi getUserMedia thành trạng thái để báo đúng nguyên nhân cho nhân viên. */
-function cameraError(error: unknown): CameraState {
+export function cameraError(error: unknown): CameraState {
   const name = error instanceof DOMException ? error.name : "";
   if (name === "NotAllowedError" || name === "SecurityError") return "denied";
   if (name === "NotFoundError" || name === "OverconstrainedError") return "no-camera";
