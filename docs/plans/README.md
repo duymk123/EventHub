@@ -32,6 +32,7 @@ Các plan dưới đây viết **trước** khi code, nên có chỗ mô tả th
 | [Order](order-service.md) | Chỉnh model hiện có, order/items/holders, payment/webhook/refund, phục hồi saga |
 | [Notification](notification-service.md) | Template/in-app, email/QR, dedup, lease từng lần gửi và DLQ |
 | [Analytics](analytics-service.md) | Sales/refund theo hạng, attendance chịu đảo thứ tự, API và STOMP; §8 thống kê toàn hệ thống cho ADMIN (C10, đề xuất) |
+| [Face (đề xuất 2026-12-10)](face-service.md) | Check-in/out bằng khuôn mặt bên cạnh QR: face-service Python, so khớp chỉ với chủ vé của sự kiện, liveness, dữ liệu sinh trắc; chờ chốt §13 |
 
 Mỗi plan chỉ rõ interface/service methods, repository methods, kiểu dữ liệu và DTO, API → service, transaction/lock, migration còn thiếu, lỗi và test. Tên hàm là thiết kế đề xuất để bắt đầu code; khi đổi phải sửa API/plan/DDL liên quan cùng thay đổi.
 
