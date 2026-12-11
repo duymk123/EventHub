@@ -15,7 +15,7 @@ out/
 .maven-user-home/
 .DS_Store
 Thumbs.db
-scripts/
+/scripts/
 
 # CodeGraph local index
 .codegraph/
