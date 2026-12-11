@@ -1,7 +1,6 @@
 package com.eventhub.ticket.dto.response;
 
 import com.eventhub.ticket.common.TicketStatus;
-import com.eventhub.ticket.common.TicketTypeName;
 import com.eventhub.ticket.entity.Ticket;
 
 import java.time.Instant;
@@ -10,7 +9,7 @@ import java.util.UUID;
 /**
  * Không chứa QR; QR chỉ trả qua GET /tickets/{id}/qr cho chủ vé.
  */
-public record TicketResponse(UUID id, UUID orderId, UUID eventId, UUID ticketTypeId, TicketTypeName ticketTypeName,
+public record TicketResponse(UUID id, UUID orderId, UUID eventId, UUID ticketTypeId, String ticketTypeName,
                              UUID seatId, String seatLabel, String holderName, TicketStatus status,
                              Instant issuedAt) {
 

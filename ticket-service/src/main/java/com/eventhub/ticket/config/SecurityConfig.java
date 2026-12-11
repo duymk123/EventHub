@@ -116,6 +116,7 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/ticket-types").hasRole("ORGANIZER")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/ticket-types/*").hasRole("ORGANIZER")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/ticket-types/*").hasRole("ORGANIZER")
                         .requestMatchers(HttpMethod.GET, "/api/v1/tickets/me", "/api/v1/tickets/*/qr").hasRole("CUSTOMER")
                         // C07 (thiết bị cổng) chưa chốt: tạm cho ORGANIZER chủ sự kiện và ADMIN quét vé.
                         .requestMatchers(HttpMethod.POST, "/api/v1/gate/check-in", "/api/v1/gate/check-out")

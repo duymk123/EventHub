@@ -6,7 +6,7 @@ import com.eventhub.ticket.common.Actor;
 import com.eventhub.ticket.common.BusinessRole;
 import com.eventhub.ticket.common.ErrorCode;
 import com.eventhub.ticket.common.SeatStatus;
-import com.eventhub.ticket.common.TicketTypeName;
+import com.eventhub.ticket.common.SeatingMode;
 import com.eventhub.ticket.common.TicketTypeStatus;
 import com.eventhub.ticket.dto.request.CreateTicketTypesRequest;
 import com.eventhub.ticket.dto.request.TicketTypeInput;
@@ -15,9 +15,11 @@ import com.eventhub.ticket.dto.response.EventCapacityResponse;
 import com.eventhub.ticket.dto.response.SeatMapResponse;
 import com.eventhub.ticket.dto.response.TicketConfigurationResponse;
 import com.eventhub.ticket.dto.response.TicketTypeResponse;
+import com.eventhub.ticket.entity.EventVenueLayout;
 import com.eventhub.ticket.entity.Seat;
 import com.eventhub.ticket.entity.TicketType;
 import com.eventhub.ticket.exception.BusinessException;
+import com.eventhub.ticket.repository.EventVenueLayoutRepository;
 import com.eventhub.ticket.repository.ReservationSeatRepository;
 import com.eventhub.ticket.repository.SeatRepository;
 import com.eventhub.ticket.repository.TicketTypeRepository;
@@ -31,34 +33,37 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * Hạng vé = zone ngồi (C12). Gọi Event Service (HTTP) ngoài transaction, chỉ mở transaction ngắn khi ghi để không giữ
- * lock DB trong lúc chờ mạng. Ghế được sinh/xóa cùng transaction với cấu hình hàng × ghế.
+ * Hạng vé = zone (C12 / Venue Layout). Hỗ trợ cả tạo hạng vé linh hoạt cho Venue Editor và luồng lưới ghế legacy.
  */
 @Service
 public class TicketTypeServiceImpl implements TicketTypeService {
     private final TicketTypeRepository types;
     private final SeatRepository seats;
     private final ReservationSeatRepository reservationSeats;
+    private final EventVenueLayoutRepository venueLayouts;
     private final EventClient eventClient;
     private final TransactionTemplate tx;
     private final Clock clock;
 
     public TicketTypeServiceImpl(TicketTypeRepository types, SeatRepository seats,
-                                 ReservationSeatRepository reservationSeats, EventClient eventClient,
-                                 TransactionTemplate tx, Clock clock) {
+                                 ReservationSeatRepository reservationSeats, EventVenueLayoutRepository venueLayouts,
+                                 EventClient eventClient, TransactionTemplate tx, Clock clock) {
         this.types = types;
         this.seats = seats;
         this.reservationSeats = reservationSeats;
+        this.venueLayouts = venueLayouts;
         this.eventClient = eventClient;
         this.tx = tx;
         this.clock = clock;
@@ -66,40 +71,59 @@ public class TicketTypeServiceImpl implements TicketTypeService {
 
     @Override
     public List<TicketTypeResponse> createTypes(Actor organizer, CreateTicketTypesRequest request) {
-        Set<TicketTypeName> names = EnumSet.noneOf(TicketTypeName.class);
+        Set<String> normalizedNames = new HashSet<>();
         for (TicketTypeInput input : request.ticketTypes()) {
-            if (!names.add(input.name())) {
-                throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Duplicate ticket type name " + input.name());
+            String trimmed = input.name().trim();
+            if (trimmed.isEmpty()) {
+                throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Ticket type name must not be blank");
+            }
+            if (!normalizedNames.add(trimmed.toLowerCase(Locale.ROOT))) {
+                throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Duplicate ticket type name " + trimmed);
             }
         }
         requireOwner(organizer, eventClient.getInternal(request.eventId()));
         try {
             return tx.execute(status -> {
                 boolean exists = types.findByEventId(request.eventId()).stream()
-                        .anyMatch(type -> names.contains(type.getName()));
+                        .anyMatch(type -> normalizedNames.contains(type.getName().trim().toLowerCase(Locale.ROOT)));
                 if (exists) {
                     throw alreadyExist();
                 }
-                List<TicketType> created = request.ticketTypes().stream().map(input -> {
+                int idx = 0;
+                List<TicketType> created = new ArrayList<>();
+                for (TicketTypeInput input : request.ticketTypes()) {
+                    idx++;
+                    int rows = input.rowCount() == null ? 0 : input.rowCount();
+                    int perRow = input.seatsPerRow() == null ? 0 : input.seatsPerRow();
+                    SeatingMode mode = input.seatingMode() == null ? SeatingMode.ASSIGNED : input.seatingMode();
+                    String color = (input.color() == null || input.color().isBlank())
+                            ? defaultColor(input.name().trim()) : input.color().trim();
+                    int sortOrder = input.sortOrder() == null ? idx : input.sortOrder();
+
                     TicketType type = new TicketType();
                     type.setEventId(request.eventId());
-                    type.setName(input.name());
+                    type.setName(input.name().trim());
                     type.setPrice(input.price());
-                    type.setRowCount(input.rowCount());
-                    type.setSeatsPerRow(input.seatsPerRow());
-                    type.setTotalQuota(input.rowCount() * input.seatsPerRow());
+                    type.setRowCount(rows);
+                    type.setSeatsPerRow(perRow);
+                    type.setTotalQuota(mode == SeatingMode.ASSIGNED ? rows * perRow : 0);
+                    type.setColor(color);
+                    type.setSeatingMode(mode);
+                    type.setSortOrder(sortOrder);
                     type.setStatus(TicketTypeStatus.ACTIVE);
-                    return type;
-                }).toList();
+                    created.add(type);
+                }
                 List<TicketType> saved = types.saveAllAndFlush(created);
                 Instant now = clock.instant();
                 for (TicketType type : saved) {
-                    addRows(type, 1, type.getRowCount(), now);
+                    if (type.getSeatingMode() == SeatingMode.ASSIGNED
+                            && type.getRowCount() > 0 && type.getSeatsPerRow() > 0) {
+                        addRows(type, 1, type.getRowCount(), now);
+                    }
                 }
                 return responses(saved);
             });
         } catch (DataIntegrityViolationException error) {
-            // UNIQUE(event_id, name): request song song tạo cùng hạng.
             throw alreadyExist();
         }
     }
@@ -108,26 +132,65 @@ public class TicketTypeServiceImpl implements TicketTypeService {
     public TicketTypeResponse updateType(Actor organizer, UUID typeId, UpdateTicketTypeRequest request) {
         TicketType current = types.findById(typeId).orElseThrow(TicketTypeServiceImpl::typeNotFound);
         requireOwner(organizer, eventClient.getInternal(current.getEventId()));
-        return tx.execute(status -> {
-            TicketType type = types.findByIdForUpdate(typeId).orElseThrow(TicketTypeServiceImpl::typeNotFound);
-            if (request.price() != null) {
-                // Không ảnh hưởng giá snapshot của reservation/order đã tạo.
-                type.setPrice(request.price());
+        try {
+            return tx.execute(status -> {
+                TicketType type = types.findByIdForUpdate(typeId).orElseThrow(TicketTypeServiceImpl::typeNotFound);
+                boolean hasVenueLayout = venueLayouts.existsById(type.getEventId());
+                if (hasVenueLayout && (request.rowCount() != null || request.seatsPerRow() != null)) {
+                    throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+                            "Row/seat layout must be updated via Venue Layout Editor");
+                }
+                if (request.name() != null) {
+                    String trimmed = request.name().trim();
+                    if (trimmed.isEmpty()) {
+                        throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Ticket type name must not be blank");
+                    }
+                    type.setName(trimmed);
+                }
+                if (request.price() != null) {
+                    type.setPrice(request.price());
+                }
+                if (request.color() != null && !request.color().isBlank()) {
+                    type.setColor(request.color().trim());
+                }
+                if (request.sortOrder() != null) {
+                    type.setSortOrder(request.sortOrder());
+                }
+                if (!hasVenueLayout && (request.rowCount() != null || request.seatsPerRow() != null)) {
+                    int rows = request.rowCount() == null ? type.getRowCount() : request.rowCount();
+                    int perRow = request.seatsPerRow() == null ? type.getSeatsPerRow() : request.seatsPerRow();
+                    changeLayout(type, rows, perRow);
+                }
+                if (request.status() != null) {
+                    type.setStatus(request.status());
+                }
+                return responses(List.of(type)).get(0);
+            });
+        } catch (DataIntegrityViolationException error) {
+            throw alreadyExist();
+        }
+    }
+
+    @Override
+    public void deleteType(Actor organizer, UUID typeId) {
+        TicketType current = types.findById(typeId).orElseThrow(TicketTypeServiceImpl::typeNotFound);
+        requireOwner(organizer, eventClient.getInternal(current.getEventId()));
+        tx.executeWithoutResult(status -> {
+            if (reservationSeats.existsHistoryForTicketType(typeId)) {
+                throw new BusinessException(ErrorCode.TICKET_TYPE_IN_USE,
+                        "Ticket type has reservation history and cannot be deleted");
             }
-            int rows = request.rowCount() == null ? type.getRowCount() : request.rowCount();
-            int perRow = request.seatsPerRow() == null ? type.getSeatsPerRow() : request.seatsPerRow();
-            changeLayout(type, rows, perRow);
-            if (request.status() != null) {
-                type.setStatus(request.status());
+            Optional<EventVenueLayout> layout = venueLayouts.findById(current.getEventId());
+            if (layout.isPresent() && layout.get().getLayoutJson() != null
+                    && layout.get().getLayoutJson().contains(typeId.toString())) {
+                throw new BusinessException(ErrorCode.TICKET_TYPE_IN_USE,
+                        "Ticket type is referenced by one or more blocks in the venue layout");
             }
-            return responses(List.of(type)).get(0);
+            seats.deleteRowsAfter(typeId, 0);
+            types.delete(current);
         });
     }
 
-    /**
-     * Sơ đồ ghế (C12): thêm hàng luôn được. Bớt hàng hoặc đổi số ghế mỗi hàng chỉ khi các ghế bị bỏ chưa từng thuộc
-     * reservation nào (reservation_seats giữ lịch sử nên không xóa được), ngược lại SEAT_LAYOUT_LOCKED.
-     */
     private void changeLayout(TicketType type, int rows, int perRow) {
         Instant now = clock.instant();
         if (perRow != type.getSeatsPerRow()) {
@@ -211,7 +274,6 @@ public class TicketTypeServiceImpl implements TicketTypeService {
         return ids.stream().map(id -> new EventCapacityResponse(id, capacity.getOrDefault(id, 0L))).toList();
     }
 
-    /** Thứ tự hiển thị VIP, PREMIUM, STANDARD, kèm số ghế theo trạng thái (một query cho mọi zone). */
     private List<TicketTypeResponse> responses(List<TicketType> list) {
         if (list.isEmpty()) {
             return List.of();
@@ -221,14 +283,24 @@ public class TicketTypeServiceImpl implements TicketTypeService {
             counts.computeIfAbsent(row.getTicketTypeId(), key -> new EnumMap<>(SeatStatus.class))
                     .put(row.getStatus(), row.getTotal());
         }
-        return list.stream().sorted(Comparator.comparing(TicketType::getName))
+        return list.stream()
+                .sorted(Comparator.comparingInt(TicketType::getSortOrder)
+                        .thenComparing(TicketType::getName, String.CASE_INSENSITIVE_ORDER))
                 .map(type -> TicketTypeResponse.from(type, counts.getOrDefault(type.getId(), Map.of())))
                 .toList();
     }
 
+    private static String defaultColor(String name) {
+        return switch (name.toUpperCase(Locale.ROOT)) {
+            case "VIP" -> "#f59e0b";
+            case "PREMIUM" -> "#a855f7";
+            case "STANDARD" -> "#3b82f6";
+            default -> "#6366f1";
+        };
+    }
+
     private static void requirePublic(InternalEventResponse event) {
         if (!event.isPubliclyVisible()) {
-            // Sự kiện chưa công bố coi như không tồn tại với người xem công khai.
             throw new BusinessException(ErrorCode.EVENT_NOT_FOUND, "Event not found");
         }
     }
