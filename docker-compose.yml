@@ -4,6 +4,8 @@ name: eventhub
 #   docker compose up -d --build
 # Lần đầu mất vài phút (Maven tải dependency, build frontend). Xem tiến độ: docker compose ps / docker compose logs -f
 #
+# Không service nào tự khởi động cùng Docker (restart: "no"): chỉ chạy khi gõ docker compose up, dừng bằng docker compose stop/down.
+#
 # Địa chỉ trên máy:
 #   Frontend        http://localhost:3000   (mở bằng "localhost", không dùng 127.0.0.1: cookie phiên SameSite=Strict)
 #   API Gateway     http://localhost:8080
@@ -46,7 +48,7 @@ x-mysql: &mysql
     timeout: 5s
     retries: 20
     start_period: 20s
-  restart: unless-stopped
+  restart: "no"
   networks:
     - eventhub
 
@@ -94,7 +96,7 @@ services:
       timeout: 10s
       retries: 15
       start_period: 20s
-    restart: unless-stopped
+    restart: "no"
     networks:
       - eventhub
 
@@ -121,7 +123,7 @@ services:
     depends_on:
       kafka-init:
         condition: service_completed_successfully
-    restart: unless-stopped
+    restart: "no"
     networks:
       - eventhub
 
@@ -131,7 +133,7 @@ services:
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
-    restart: unless-stopped
+    restart: "no"
     networks:
       - eventhub
 
@@ -149,7 +151,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    restart: unless-stopped
+    restart: "no"
     networks:
       - eventhub
 
@@ -188,7 +190,7 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
-    restart: unless-stopped
+    restart: "no"
     networks:
       - eventhub
 
@@ -291,7 +293,7 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
-    restart: unless-stopped
+    restart: "no"
     networks:
       - eventhub
 
@@ -312,7 +314,7 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_healthy
-    restart: unless-stopped
+    restart: "no"
     networks:
       - eventhub
 
@@ -340,7 +342,7 @@ services:
         condition: service_completed_successfully
       keycloak:
         condition: service_healthy
-    restart: unless-stopped
+    restart: "no"
     networks:
       - eventhub
 
@@ -368,7 +370,7 @@ services:
         condition: service_completed_successfully
       keycloak:
         condition: service_healthy
-    restart: unless-stopped
+    restart: "no"
     networks:
       - eventhub
 
@@ -403,7 +405,7 @@ services:
         condition: service_started
       keycloak:
         condition: service_healthy
-    restart: unless-stopped
+    restart: "no"
     networks:
       - eventhub
 
@@ -429,7 +431,7 @@ services:
         condition: service_completed_successfully
       keycloak:
         condition: service_healthy
-    restart: unless-stopped
+    restart: "no"
     networks:
       - eventhub
 
@@ -463,7 +465,7 @@ services:
       keycloak:
         condition: service_healthy
     mem_limit: 1536m
-    restart: unless-stopped
+    restart: "no"
     networks:
       - eventhub
 
@@ -505,7 +507,7 @@ services:
         condition: service_started
       face-service:
         condition: service_started
-    restart: unless-stopped
+    restart: "no"
     networks:
       - eventhub
 
@@ -533,7 +535,7 @@ services:
     depends_on:
       api-gateway:
         condition: service_started
-    restart: unless-stopped
+    restart: "no"
     networks:
       - eventhub
 
