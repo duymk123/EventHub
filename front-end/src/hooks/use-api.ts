@@ -279,7 +279,15 @@ export function useAdminEvents(status?: EventStatus) {
   const authed = useSignedIn();
   return useQuery({
     queryKey: ["events", "admin", status],
-    queryFn: async () => (await eventApi.adminList({ status, page: 0, size: 100 })).content.map(toEvent),
+    queryFn: async () => {
+      const first = await eventApi.adminList({ status, page: 0, size: 100 });
+      const remaining = await Promise.all(
+        Array.from({ length: Math.max(0, first.page.totalPages - 1) }, (_, index) =>
+          eventApi.adminList({ status, page: index + 1, size: 100 }),
+        ),
+      );
+      return [first, ...remaining].flatMap((page) => page.content).map(toEvent);
+    },
     enabled: authed,
   });
 }

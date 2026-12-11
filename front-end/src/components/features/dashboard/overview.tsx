@@ -14,13 +14,8 @@ import {
   Clock3,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  useAdminEvents,
-  useAdminRefunds,
-  useAdminUsers,
-  useOrganizerEvents,
-  useSession,
-} from "@/hooks/use-api";
+import { useOrganizerEvents, useSession } from "@/hooks/use-api";
+import { AdminOverview } from "./admin-overview";
 import {
   usePlatformAnalytics,
   type RangePreset,
@@ -63,26 +58,6 @@ export function Overview({
     <OrganizerOverview reports={reports} />
   );
 }
-function AdminOverview() {
-  const submitted = useAdminEvents("SUBMITTED");
-  const refunds = useAdminRefunds("REQUESTED");
-  const activeUsers = useAdminUsers({ page: 0, size: 1, status: "ACTIVE" });
-  const all = useAdminEvents();
-  const pendingEvents = submitted.data?.length ?? 0;
-  const pendingRefunds = refunds.data?.length ?? 0;
-  return (
-    <Dashboard
-      admin
-      events={all.data ?? []}
-      eventsLoading={all.isLoading}
-      counters={{
-        pendingEvents,
-        pendingRefunds,
-        activeUsers: activeUsers.data?.total ?? 0,
-      }}
-    />
-  );
-}
 function OrganizerOverview({ reports }: { reports: boolean }) {
   const mine = useOrganizerEvents();
   return (
@@ -94,17 +69,13 @@ function OrganizerOverview({ reports }: { reports: boolean }) {
   );
 }
 function Dashboard({
-  admin = false,
   reports = false,
   events,
   eventsLoading,
-  counters,
 }: {
-  admin?: boolean;
   reports?: boolean;
   events: Pick<Event, "id" | "title" | "category" | "startTime" | "endTime" | "status">[];
   eventsLoading: boolean;
-  counters?: { pendingEvents: number; pendingRefunds: number; activeUsers: number };
 }) {
   const now = useNow();
   const { user } = useSession();
@@ -119,34 +90,7 @@ function Dashboard({
   const data = analytics.data;
   const totals = data?.overview.totals;
   const rowsById = new Map(data?.events.map((r) => [r.eventId, r]));
-  const stats = admin
-    ? [
-        {
-          label: "Doanh thu gộp",
-          value: money(totals?.grossRevenue ?? 0),
-          Icon: Wallet,
-          caption: "Đơn đã thanh toán trong 7 ngày",
-        },
-        {
-          label: "Sự kiện chờ duyệt",
-          value: String(counters?.pendingEvents ?? 0),
-          Icon: CalendarDays,
-          caption: "Cần xem xét trước khi mở bán",
-        },
-        {
-          label: "Yêu cầu hoàn tiền",
-          value: String(counters?.pendingRefunds ?? 0),
-          Icon: RotateCcw,
-          caption: "Đang chờ Admin xử lý",
-        },
-        {
-          label: "Tài khoản hoạt động",
-          value: String(counters?.activeUsers ?? 0),
-          Icon: Users,
-          caption: "Không tính tài khoản đã khóa",
-        },
-      ]
-    : reports
+  const stats = reports
       ? [
           {
             label: "Doanh thu gộp",
@@ -209,16 +153,12 @@ function Dashboard({
         title={
           reports
             ? "Báo cáo doanh thu"
-            : admin
-              ? "Tổng quan hệ thống"
-              : `Chào ${(user?.name ?? "").split(" ").slice(-2).join(" ")},`
+            : `Chào ${(user?.name ?? "").split(" ").slice(-2).join(" ")},`
         }
         description={
           reports
             ? "Theo dõi doanh số, hoàn tiền và hiệu quả từng sự kiện."
-            : admin
-              ? "Những cập nhật cần bạn quan tâm hôm nay."
-              : "Cùng tạo nên những trải nghiệm đáng nhớ hôm nay."
+            : "Cùng tạo nên những trải nghiệm đáng nhớ hôm nay."
         }
         action={
           reports ? (
@@ -247,14 +187,14 @@ function Dashboard({
               <Download size={15} />
               Xuất CSV
             </Button>
-          ) : !admin ? (
+          ) : (
             <Button asChild>
               <Link href="/organizer/events/new">
                 <Plus size={16} />
                 Tạo sự kiện
               </Link>
             </Button>
-          ) : undefined
+          )
         }
       />
       <div className="dashboard-filters">
@@ -352,32 +292,12 @@ function Dashboard({
             })}
           </section>
         </div>
-        {admin && counters && (
-          <div className="admin-task-row">
-            <Link href="/admin/events">
-              <CalendarDays size={22} />
-              <div>
-                <strong>Duyệt sự kiện mới</strong>
-                <p>{counters.pendingEvents} sự kiện đang chờ bạn xem xét</p>
-              </div>
-              <ArrowRight size={18} />
-            </Link>
-            <Link href="/admin/refunds">
-              <RotateCcw size={22} />
-              <div>
-                <strong>Xử lý hoàn tiền</strong>
-                <p>{counters.pendingRefunds} yêu cầu đang chờ xử lý</p>
-              </div>
-              <ArrowRight size={18} />
-            </Link>
-          </div>
-        )}
         <section className="panel mt-6">
           <div className="section-heading">
             <h2>{reports ? "Chi tiết theo sự kiện" : "Sự kiện của bạn"}</h2>
             {!reports && (
               <Link
-                href={admin ? "/admin/events" : "/organizer/events"}
+                href="/organizer/events"
                 className="text-link"
               >
                 Xem tất cả
@@ -417,9 +337,7 @@ function Dashboard({
                         <Link
                           className="icon-button"
                           aria-label={`Quản lý ${e.title}`}
-                          href={
-                            admin ? "/admin/events" : `/organizer/events/${e.id}/edit`
-                          }
+                          href={`/organizer/events/${e.id}/edit`}
                         >
                           <ArrowUpRight size={16} />
                         </Link>
