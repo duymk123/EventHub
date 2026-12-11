@@ -55,33 +55,33 @@ export function JsonIoModal({
       await onApplyImport(res.data);
       onClose();
     } catch {
-      toast.error("Import thất bại khi đồng bộ hạng vé.");
+      toast.error("Import thất bại.");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4 backdrop-blur-xs" onClick={onClose}>
       <div
-        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
+        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#e5e5ec] bg-white text-[#16161d] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-[#e5e5ec] px-5 py-3.5">
           <div className="flex items-center gap-2 text-sm font-bold">
-            {mode === "export" ? <Download className="h-4 w-4 text-indigo-400" /> : <Upload className="h-4 w-4 text-pink-400" />}
+            {mode === "export" ? <Download className="h-4 w-4 text-[#7c3aed]" /> : <Upload className="h-4 w-4 text-[#7c3aed]" />}
             <span>{mode === "export" ? "Export Venue JSON" : "Import Venue JSON (liên sự kiện)"}</span>
           </div>
-          <button type="button" onClick={onClose} className="rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white">
+          <button type="button" onClick={onClose} className="rounded-md p-1 text-[#5f5f6e] hover:bg-[#f1f1f5] hover:text-[#16161d]">
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-5">
-          <p className="mb-3 text-xs text-slate-400">
+          <p className="mb-3 text-xs text-[#5f5f6e]">
             {mode === "export"
               ? "File JSON đã đóng gói kèm metadata hạng vé (dùng ticketTypeKey thay cho UUID sự kiện), sẵn sàng import sang bất kỳ sự kiện nào khác."
-              : "Dán JSON đã export từ sự kiện khác. Hệ thống sẽ kiểm tra schema, tự khớp hoặc tạo hạng vé mới theo tên và ánh xạ lại toàn bộ block."}
+              : "Dán JSON đã export từ sự kiện khác. Hệ thống sẽ kiểm tra schema, nạp toàn bộ block và hạng vé lên canvas."}
           </p>
           <textarea
             value={mode === "export" ? exportedText : raw}
@@ -92,11 +92,11 @@ export function JsonIoModal({
             }}
             spellCheck={false}
             placeholder='{"schemaVersion": 1, "presetType": "CONCERT_STAGE", "ticketTypes": [...], "elements": [...]}'
-            className="h-72 w-full rounded-xl border border-slate-700 bg-slate-950 p-3 font-mono text-xs text-slate-200 outline-none focus:border-pink-500"
+            className="h-72 w-full rounded-xl border border-[#e5e5ec] bg-[#f7f7fa] p-3 font-mono text-xs text-[#16161d] outline-none focus:border-[#7c3aed]"
           />
           {errors.length > 0 && (
-            <div className="mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
-              <div className="mb-1 font-bold text-rose-400">JSON không hợp lệ:</div>
+            <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              <div className="mb-1 font-bold text-[#dc2626]">JSON không hợp lệ:</div>
               <ul className="list-disc space-y-0.5 pl-4 font-mono text-[11px]">
                 {errors.map((err, i) => (
                   <li key={i}>{err}</li>
@@ -106,11 +106,11 @@ export function JsonIoModal({
           )}
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-slate-800 bg-slate-950/60 px-5 py-3">
+        <div className="flex justify-end gap-2 border-t border-[#e5e5ec] bg-[#f7f7fa] px-5 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+            className="rounded-lg border border-[#e5e5ec] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#16161d] hover:bg-[#f1f1f5]"
           >
             Đóng
           </button>
@@ -118,7 +118,7 @@ export function JsonIoModal({
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#7c3aed] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#6d28d9]"
             >
               <Copy className="h-3.5 w-3.5" /> Copy JSON
             </button>
@@ -127,7 +127,7 @@ export function JsonIoModal({
               type="button"
               disabled={busy || !raw.trim()}
               onClick={handleImport}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-pink-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-pink-500 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#7c3aed] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#6d28d9] disabled:opacity-50"
             >
               <Upload className="h-3.5 w-3.5" /> {busy ? "Đang import..." : "Áp dụng Import"}
             </button>

@@ -32,62 +32,62 @@ export function BlockInspector({
   const minCap = isLocked ? (savedElement?.capacity ?? element.capacity ?? 10) : 10;
 
   return (
-    <div className="absolute top-3 right-3 z-20 max-h-[calc(100%-24px)] w-64 overflow-y-auto rounded-xl border border-pink-500/60 bg-slate-900/95 text-slate-100 shadow-2xl backdrop-blur">
-      <div className="sticky top-0 flex items-center justify-between border-b border-slate-800 bg-slate-900 px-3 py-2.5">
+    <div className="absolute top-3 right-3 z-20 max-h-[calc(100%-24px)] w-64 overflow-y-auto rounded-xl border border-[#7c3aed]/40 bg-white/95 text-[#16161d] shadow-xl backdrop-blur">
+      <div className="sticky top-0 flex items-center justify-between border-b border-[#e5e5ec] bg-white px-3 py-2.5">
         <div className="flex items-center gap-1.5">
-          <span className="rounded bg-pink-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-pink-300 uppercase">
+          <span className="rounded bg-[#7c3aed]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#7c3aed] uppercase">
             {element.type}
           </span>
           {isLocked && (
-            <span className="inline-flex items-center gap-1 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+            <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
               <Lock className="h-3 w-3" /> Đã bán
             </span>
           )}
         </div>
-        <button type="button" onClick={onClose} className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white">
+        <button type="button" onClick={onClose} className="rounded p-1 text-[#5f5f6e] hover:bg-[#f1f1f5] hover:text-[#16161d]">
           <X className="h-4 w-4" />
         </button>
       </div>
 
       <div className="space-y-3 p-3 text-xs">
         <div>
-          <label className="mb-1 block text-[10px] font-semibold text-slate-400 uppercase">Nhãn hiển thị</label>
+          <label className="mb-1 block text-[10px] font-semibold text-[#5f5f6e] uppercase">Nhãn hiển thị</label>
           <input
             type="text"
             value={element.label ?? ""}
             onChange={(e) => onChange({ label: e.target.value })}
-            className="w-full rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white outline-none focus:border-pink-500"
+            className="w-full rounded-md border border-[#e5e5ec] bg-white px-2.5 py-1.5 text-xs text-[#16161d] outline-none focus:border-[#7c3aed]"
           />
         </div>
 
         <div className="grid grid-cols-3 gap-1.5">
           <div>
-            <label className="mb-1 block text-[10px] text-slate-400">X</label>
+            <label className="mb-1 block text-[10px] text-[#5f5f6e]">X</label>
             <input
               type="number"
               value={Math.round(element.x)}
               onChange={(e) => onChange({ x: Number(e.target.value) || 0 })}
-              className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-white"
+              className="w-full rounded-md border border-[#e5e5ec] bg-[#f7f7fa] px-2 py-1 font-mono text-xs text-[#16161d]"
             />
           </div>
           <div>
-            <label className="mb-1 block text-[10px] text-slate-400">Y</label>
+            <label className="mb-1 block text-[10px] text-[#5f5f6e]">Y</label>
             <input
               type="number"
               value={Math.round(element.y)}
               onChange={(e) => onChange({ y: Number(e.target.value) || 0 })}
-              className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-white"
+              className="w-full rounded-md border border-[#e5e5ec] bg-[#f7f7fa] px-2 py-1 font-mono text-xs text-[#16161d]"
             />
           </div>
           <div>
-            <label className="mb-1 block text-[10px] text-slate-400">Xoay°</label>
+            <label className="mb-1 block text-[10px] text-[#5f5f6e]">Xoay°</label>
             <input
               type="number"
               min={-180}
               max={180}
               value={Math.round(element.rotation ?? 0)}
               onChange={(e) => onChange({ rotation: Number(e.target.value) || 0 })}
-              className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-white"
+              className="w-full rounded-md border border-[#e5e5ec] bg-[#f7f7fa] px-2 py-1 font-mono text-xs text-[#16161d]"
             />
           </div>
         </div>
@@ -95,12 +95,12 @@ export function BlockInspector({
         {sellable && (
           <>
             <div>
-              <label className="mb-1 block text-[10px] font-semibold text-slate-400 uppercase">Thuộc hạng vé</label>
+              <label className="mb-1 block text-[10px] font-semibold text-[#5f5f6e] uppercase">Thuộc hạng vé</label>
               <select
                 disabled={isLocked}
                 value={element.ticketTypeId ?? ""}
                 onChange={(e) => onChange({ ticketTypeId: e.target.value })}
-                className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white disabled:opacity-50"
+                className="w-full rounded-md border border-[#e5e5ec] bg-white px-2 py-1.5 text-xs text-[#16161d] disabled:opacity-50"
               >
                 <option value="">-- Chọn hạng vé --</option>
                 {compatibleTypes.map((t) => (
@@ -111,14 +111,14 @@ export function BlockInspector({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[10px] font-semibold text-slate-400 uppercase">Mã Block (Prefix ghế)</label>
+              <label className="mb-1 block text-[10px] font-semibold text-[#5f5f6e] uppercase">Mã Block (Prefix ghế)</label>
               <input
                 type="text"
                 disabled={isLocked}
                 maxLength={12}
                 value={element.codePrefix ?? ""}
                 onChange={(e) => onChange({ codePrefix: e.target.value.toUpperCase() })}
-                className="w-full rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-white uppercase disabled:opacity-50"
+                className="w-full rounded-md border border-[#e5e5ec] bg-white px-2.5 py-1.5 font-mono text-xs text-[#16161d] uppercase disabled:opacity-50"
               />
             </div>
           </>
@@ -128,8 +128,8 @@ export function BlockInspector({
           <div className="space-y-2">
             <div>
               <div className="flex justify-between text-[11px]">
-                <span className="text-slate-400">Số hàng</span>
-                <span className="font-mono text-indigo-300">{element.rows ?? 5}</span>
+                <span className="text-[#5f5f6e]">Số hàng</span>
+                <span className="font-mono font-semibold text-[#7c3aed]">{element.rows ?? 5}</span>
               </div>
               <input
                 type="range"
@@ -137,13 +137,13 @@ export function BlockInspector({
                 max={30}
                 value={element.rows ?? 5}
                 onChange={(e) => onChange({ rows: Number(e.target.value) })}
-                className="w-full accent-indigo-500"
+                className="w-full accent-[#7c3aed]"
               />
             </div>
             <div>
               <div className="flex justify-between text-[11px]">
-                <span className="text-slate-400">Ghế / hàng</span>
-                <span className="font-mono text-indigo-300">{element.seatsPerRow ?? 12}</span>
+                <span className="text-[#5f5f6e]">Ghế / hàng</span>
+                <span className="font-mono font-semibold text-[#7c3aed]">{element.seatsPerRow ?? 12}</span>
               </div>
               <input
                 type="range"
@@ -152,15 +152,15 @@ export function BlockInspector({
                 max={50}
                 value={element.seatsPerRow ?? 12}
                 onChange={(e) => onChange({ seatsPerRow: Number(e.target.value) })}
-                className="w-full accent-indigo-500 disabled:opacity-40"
+                className="w-full accent-[#7c3aed] disabled:opacity-40"
               />
             </div>
             {element.type === "curved_grid" && (
               <>
                 <div>
                   <div className="flex justify-between text-[11px]">
-                    <span className="text-slate-400">Bán kính trong</span>
-                    <span className="font-mono text-indigo-300">{element.innerRadius ?? 140}px</span>
+                    <span className="text-[#5f5f6e]">Bán kính trong</span>
+                    <span className="font-mono font-semibold text-[#7c3aed]">{element.innerRadius ?? 140}px</span>
                   </div>
                   <input
                     type="range"
@@ -168,13 +168,13 @@ export function BlockInspector({
                     max={450}
                     value={element.innerRadius ?? 140}
                     onChange={(e) => onChange({ innerRadius: Number(e.target.value) })}
-                    className="w-full accent-indigo-500"
+                    className="w-full accent-[#7c3aed]"
                   />
                 </div>
                 <div>
                   <div className="flex justify-between text-[11px]">
-                    <span className="text-slate-400">Góc mở (°)</span>
-                    <span className="font-mono text-indigo-300">{element.arcAngle ?? 100}°</span>
+                    <span className="text-[#5f5f6e]">Góc mở (°)</span>
+                    <span className="font-mono font-semibold text-[#7c3aed]">{element.arcAngle ?? 100}°</span>
                   </div>
                   <input
                     type="range"
@@ -182,7 +182,7 @@ export function BlockInspector({
                     max={220}
                     value={element.arcAngle ?? 100}
                     onChange={(e) => onChange({ arcAngle: Number(e.target.value) })}
-                    className="w-full accent-indigo-500"
+                    className="w-full accent-[#7c3aed]"
                   />
                 </div>
               </>
@@ -194,8 +194,8 @@ export function BlockInspector({
           <div className="space-y-2">
             <div>
               <div className="flex justify-between text-[11px]">
-                <span className="text-slate-400">Số chỗ / bàn</span>
-                <span className="font-mono text-indigo-300">{element.seats ?? 8}</span>
+                <span className="text-[#5f5f6e]">Số chỗ / bàn</span>
+                <span className="font-mono font-semibold text-[#7c3aed]">{element.seats ?? 8}</span>
               </div>
               <input
                 type="range"
@@ -203,13 +203,13 @@ export function BlockInspector({
                 max={16}
                 value={element.seats ?? 8}
                 onChange={(e) => onChange({ seats: Number(e.target.value) })}
-                className="w-full accent-indigo-500"
+                className="w-full accent-[#7c3aed]"
               />
             </div>
             <select
               value={element.shape ?? "round"}
               onChange={(e) => onChange({ shape: e.target.value as "round" | "rect" })}
-              className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+              className="w-full rounded-md border border-[#e5e5ec] bg-white px-2 py-1 text-xs text-[#16161d]"
             >
               <option value="round">Bàn tròn</option>
               <option value="rect">Bàn chữ nhật</option>
@@ -220,25 +220,25 @@ export function BlockInspector({
         {(element.type === "stage" || element.type === "decor" || element.type === "standing") && (
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="mb-1 block text-[10px] text-slate-400">Rộng (px)</label>
+              <label className="mb-1 block text-[10px] text-[#5f5f6e]">Rộng (px)</label>
               <input
                 type="number"
                 min={40}
                 max={1200}
                 value={element.width ?? 220}
                 onChange={(e) => onChange({ width: Math.max(40, Number(e.target.value) || 40) })}
-                className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-white"
+                className="w-full rounded-md border border-[#e5e5ec] bg-[#f7f7fa] px-2 py-1 font-mono text-xs text-[#16161d]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-[10px] text-slate-400">Cao (px)</label>
+              <label className="mb-1 block text-[10px] text-[#5f5f6e]">Cao (px)</label>
               <input
                 type="number"
                 min={24}
                 max={800}
                 value={element.height ?? 100}
                 onChange={(e) => onChange({ height: Math.max(24, Number(e.target.value) || 24) })}
-                className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-xs text-white"
+                className="w-full rounded-md border border-[#e5e5ec] bg-[#f7f7fa] px-2 py-1 font-mono text-xs text-[#16161d]"
               />
             </div>
           </div>
@@ -248,7 +248,7 @@ export function BlockInspector({
           <select
             value={element.decorKind ?? "field"}
             onChange={(e) => onChange({ decorKind: e.target.value as VenueElement["decorKind"] })}
-            className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs text-white"
+            className="w-full rounded-md border border-[#e5e5ec] bg-white px-2 py-1.5 text-xs text-[#16161d]"
           >
             <option value="field">Sân thi đấu (Field)</option>
             <option value="aisle">Lối đi / Catwalk</option>
@@ -261,8 +261,8 @@ export function BlockInspector({
         {element.type === "standing" && (
           <div>
             <div className="flex justify-between text-[11px]">
-              <span className="text-slate-400">Sức chứa (chỗ)</span>
-              <span className="font-mono text-emerald-300">{element.capacity ?? 200}</span>
+              <span className="text-[#5f5f6e]">Sức chứa (chỗ)</span>
+              <span className="font-mono font-semibold text-[#047857]">{element.capacity ?? 200}</span>
             </div>
             <input
               type="range"
@@ -271,16 +271,16 @@ export function BlockInspector({
               step={10}
               value={element.capacity ?? 200}
               onChange={(e) => onChange({ capacity: Number(e.target.value) })}
-              className="w-full accent-emerald-500"
+              className="w-full accent-[#047857]"
             />
           </div>
         )}
 
-        <div className="flex gap-2 border-t border-slate-800 pt-2.5">
+        <div className="flex gap-2 border-t border-[#e5e5ec] pt-2.5">
           <button
             type="button"
             onClick={onDuplicate}
-            className="flex flex-1 items-center justify-center gap-1 rounded-md border border-indigo-500/40 bg-indigo-500/15 py-1.5 text-xs font-semibold text-indigo-300 hover:bg-indigo-500/25"
+            className="flex flex-1 items-center justify-center gap-1 rounded-md border border-[#7c3aed]/30 bg-[#7c3aed]/10 py-1.5 text-xs font-semibold text-[#7c3aed] hover:bg-[#7c3aed]/15"
           >
             <Copy className="h-3.5 w-3.5" /> Nhân bản
           </button>
@@ -288,7 +288,7 @@ export function BlockInspector({
             type="button"
             disabled={isLocked}
             onClick={onDelete}
-            className="flex flex-1 items-center justify-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/15 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex flex-1 items-center justify-center gap-1 rounded-md border border-red-200 bg-red-50 py-1.5 text-xs font-semibold text-[#dc2626] hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Trash2 className="h-3.5 w-3.5" /> Xóa
           </button>
