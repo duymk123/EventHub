@@ -16,7 +16,12 @@ public enum ErrorCode {
     TICKET_NOT_FOUND(404),
     /** C12: ghế không tồn tại hoặc không thuộc hạng vé/sự kiện của request. */
     SEAT_NOT_FOUND(404),
+    VENUE_LAYOUT_NOT_FOUND(404),
     TICKET_TYPES_ALREADY_EXIST(409),
+    VENUE_LAYOUT_VERSION_CONFLICT(409),
+    DUPLICATE_BLOCK_PREFIX(400),
+    GA_BLOCK_SEATING_MODE_MISMATCH(400),
+    TICKET_TYPE_IN_USE(409),
     /** C12: có ghế vừa bị người khác giữ/mua; ErrorResponse kèm takenSeatIds. */
     SEAT_TAKEN(409),
     /** C12: bớt hàng/đổi số ghế mỗi hàng khi zone đã có ghế từng được giữ hoặc bán. */

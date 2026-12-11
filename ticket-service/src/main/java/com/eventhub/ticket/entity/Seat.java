@@ -32,10 +32,11 @@ import java.util.UUID;
 @Entity
 @Table(name = "seats",
         uniqueConstraints = @UniqueConstraint(name = "uk_seat_position",
-                columnNames = {"ticket_type_id", "row_index", "seat_number"}),
+                columnNames = {"ticket_type_id", "block_id", "row_index", "seat_number"}),
         indexes = {
                 @Index(name = "idx_seat_type_status", columnList = "ticket_type_id, status"),
-                @Index(name = "idx_seat_reservation", columnList = "reservation_id")
+                @Index(name = "idx_seat_reservation", columnList = "reservation_id"),
+                @Index(name = "idx_seat_block", columnList = "ticket_type_id, block_id")
         })
 @Getter @Setter @NoArgsConstructor
 public class Seat {
@@ -46,14 +47,20 @@ public class Seat {
     @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "ticket_type_id", nullable = false)
     private TicketType ticketType;
 
+    @Column(name = "block_id", nullable = false, length = 36)
+    private String blockId = "LEGACY";
+
     @Column(name = "row_index", nullable = false)
     private int rowIndex;
 
-    @Column(name = "row_label", nullable = false, length = 3)
+    @Column(name = "row_label", nullable = false, length = 16)
     private String rowLabel;
 
     @Column(name = "seat_number", nullable = false)
     private int seatNumber;
+
+    @Column(name = "seat_label", nullable = false, length = 24)
+    private String seatLabel;
 
     @Enumerated(EnumType.STRING) @JdbcTypeCode(SqlTypes.VARCHAR) @Column(nullable = false, length = 10)
     private SeatStatus status = SeatStatus.AVAILABLE;
@@ -66,17 +73,25 @@ public class Seat {
     private Instant updatedAt;
 
     public static Seat of(TicketType type, int rowIndex, int seatNumber, Instant now) {
+        String rLabel = SeatLabels.rowLabel(rowIndex);
+        return ofBlock(type, "LEGACY", rowIndex, rLabel, seatNumber, SeatLabels.seatLabel(rLabel, seatNumber), now);
+    }
+
+    public static Seat ofBlock(TicketType type, String blockId, int rowIndex, String rowLabel,
+                               int seatNumber, String seatLabel, Instant now) {
         Seat seat = new Seat();
         seat.setTicketType(type);
+        seat.setBlockId(blockId);
         seat.setRowIndex(rowIndex);
-        seat.setRowLabel(SeatLabels.rowLabel(rowIndex));
+        seat.setRowLabel(rowLabel);
         seat.setSeatNumber(seatNumber);
+        seat.setSeatLabel(seatLabel);
         seat.setStatus(SeatStatus.AVAILABLE);
         seat.setUpdatedAt(now);
         return seat;
     }
 
     public String getLabel() {
-        return SeatLabels.seatLabel(rowLabel, seatNumber);
+        return seatLabel != null ? seatLabel : SeatLabels.seatLabel(rowLabel, seatNumber);
     }
 }

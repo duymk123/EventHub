@@ -1,5 +1,6 @@
 package com.eventhub.ticket.entity;
 
+import com.eventhub.ticket.common.SeatingMode;
 import com.eventhub.ticket.common.TicketTypeName;
 import com.eventhub.ticket.common.TicketTypeStatus;
 
@@ -49,6 +50,12 @@ public class TicketType {
     private int totalQuota;
     @Enumerated(EnumType.STRING) @JdbcTypeCode(SqlTypes.VARCHAR) @Column(nullable = false, length = 20)
     private TicketTypeStatus status = TicketTypeStatus.ACTIVE;
+    @Column(nullable = false, length = 16)
+    private String color = "#6366f1";
+    @Enumerated(EnumType.STRING) @JdbcTypeCode(SqlTypes.VARCHAR) @Column(name = "seating_mode", nullable = false, length = 16)
+    private SeatingMode seatingMode = SeatingMode.ASSIGNED;
+    @Column(name = "sort_order", nullable = false)
+    private int sortOrder = 0;
     @CreationTimestamp @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 }

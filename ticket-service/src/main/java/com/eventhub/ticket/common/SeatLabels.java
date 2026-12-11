@@ -24,4 +24,18 @@ public final class SeatLabels {
     public static String seatLabel(String rowLabel, int seatNumber) {
         return rowLabel + "-" + (seatNumber < 10 ? "0" + seatNumber : String.valueOf(seatNumber));
     }
+
+    public static String gridLabel(String prefix, String rowLabel, int seatNumber) {
+        return prefix + "-" + rowLabel + (seatNumber < 10 ? "0" + seatNumber : String.valueOf(seatNumber));
+    }
+
+    public static String tableLabel(String prefix, int seatNumber) {
+        return prefix + "-" + (seatNumber < 10 ? "0" + seatNumber : String.valueOf(seatNumber));
+    }
+
+    public static String gaLabel(String prefix, int seatNumber) {
+        if (seatNumber < 10) return prefix + "-00" + seatNumber;
+        if (seatNumber < 100) return prefix + "-0" + seatNumber;
+        return prefix + "-" + seatNumber;
+    }
 }

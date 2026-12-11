@@ -40,6 +40,6 @@ public class ReservationSeat {
     private Seat seat;
 
     /** Nhãn chụp lại lúc giữ, không đổi khi organizer sửa sơ đồ sau này. */
-    @Column(name = "seat_label", nullable = false, length = 8)
+    @Column(name = "seat_label", nullable = false, length = 24)
     private String seatLabel;
 }
