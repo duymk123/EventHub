@@ -270,6 +270,9 @@ function draftTier(name: TierName): TicketType {
       available: 0,
       taken: {},
       active: true,
+      color: name === "VIP" ? "#f59e0b" : name === "PREMIUM" ? "#a855f7" : "#3b82f6",
+      seatingMode: "ASSIGNED",
+      sortOrder: name === "VIP" ? 1 : name === "PREMIUM" ? 2 : 3,
     },
     {},
   );

@@ -3,10 +3,10 @@ import { api } from "./client";
 import type {
   AnalyticsOverviewDto, AttendanceDto, AuthPage, CategoryDto, CreateOrderDto, EventAnalyticsRowDto, EventDto,
   EventRequestDto, EventStatusDto, EventSummaryDto, GateScanDto, NotificationDto, OrderDto, PaymentDto, ProfileDto,
-  QrDto, ReconciliationDto, RefundDto, RefundStatusDto, SalesReportDto, SeatMapDto, SpringPage, TemplateDto,
-  TemporaryPasswordDto, TicketDto, TicketTypeDto, UserDetailDto, UserDto,
+  QrDto, ReconciliationDto, RefundDto, RefundStatusDto, SalesReportDto, SaveVenueLayoutDto, SeatMapDto, SpringPage,
+  TemplateDto, TemporaryPasswordDto, TicketDto, TicketTypeDto, UserDetailDto, UserDto, VenueLayoutDto, VenueSeatsDto,
 } from "@/types/api";
-import type { EventStatus, Role, TierName } from "@/types";
+import type { EventStatus, Role, SeatingMode, TierName } from "@/types";
 
 // ---------------------------------------------------------------- Auth
 export const authApi = {
@@ -82,10 +82,35 @@ export const ticketApi = {
   // Gửi kèm token nếu đã đăng nhập: chủ sự kiện/ADMIN đọc được hạng vé của sự kiện chưa công bố.
   typesOf: (eventId: string) => api<TicketTypeDto[]>(`/events/${eventId}/ticket-types`),
   seatMap: (typeId: string) => api<SeatMapDto>(`/ticket-types/${typeId}/seats`, { auth: false }),
-  createTypes: (eventId: string, ticketTypes: { name: TierName; price: number; rowCount: number; seatsPerRow: number }[]) =>
-    api<TicketTypeDto[]>("/ticket-types", { method: "POST", body: { eventId, ticketTypes } }),
-  updateType: (id: string, body: { price?: number; rowCount?: number; seatsPerRow?: number; status?: "ACTIVE" | "INACTIVE" }) =>
-    api<TicketTypeDto>(`/ticket-types/${id}`, { method: "PUT", body }),
+  createTypes: (
+    eventId: string,
+    ticketTypes: {
+      name: TierName;
+      price: number;
+      rowCount?: number;
+      seatsPerRow?: number;
+      color?: string;
+      seatingMode?: SeatingMode;
+      sortOrder?: number;
+    }[],
+  ) => api<TicketTypeDto[]>("/ticket-types", { method: "POST", body: { eventId, ticketTypes } }),
+  updateType: (
+    id: string,
+    body: {
+      name?: string;
+      price?: number;
+      rowCount?: number;
+      seatsPerRow?: number;
+      color?: string;
+      sortOrder?: number;
+      status?: "ACTIVE" | "INACTIVE";
+    },
+  ) => api<TicketTypeDto>(`/ticket-types/${id}`, { method: "PUT", body }),
+  deleteType: (id: string) => api<void>(`/ticket-types/${id}`, { method: "DELETE" }),
+  getVenueLayout: (eventId: string) => api<VenueLayoutDto>(`/events/${eventId}/venue-layout`),
+  saveVenueLayout: (eventId: string, body: SaveVenueLayoutDto) =>
+    api<VenueLayoutDto>(`/events/${eventId}/venue-layout`, { method: "PUT", body }),
+  getVenueSeats: (eventId: string) => api<VenueSeatsDto>(`/events/${eventId}/venue-seats`),
   mine: () => api<TicketDto[]>("/tickets/me"),
   qr: (id: string) => api<QrDto>(`/tickets/${id}/qr`),
   scan: (kind: "check-in" | "check-out", body: { qrCodeValue: string; eventId: string; gateId: string }) =>
