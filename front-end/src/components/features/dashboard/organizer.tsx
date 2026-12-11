@@ -23,6 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { VenueEditor } from "../venue/editor/venue-editor";
 import {
   useAction,
   useCategories,
@@ -657,6 +658,16 @@ function EditorForm({
           </Button>
         </div>
       </form>
+      {id && (
+        <section className="mt-6">
+          <VenueEditor
+            eventId={id}
+            onSaved={() => {
+              void refresh(["organizer-event"], ["ticket-types"], ["seat-map"]);
+            }}
+          />
+        </section>
+      )}
     </>
   );
 }

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Download, Eye, Pencil, Redo2, Save, Undo2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { ticketApi } from "@/lib/api/endpoints";
@@ -14,6 +14,7 @@ import { PresetPicker } from "./preset-picker";
 import { TicketTypePanel } from "./ticket-type-panel";
 import { BlockToolbar } from "./block-toolbar";
 import { BlockInspector } from "./block-inspector";
+import { JsonIoModal } from "./json-io-modal";
 
 const MAX_HISTORY = 30;
 
@@ -53,36 +54,41 @@ export function VenueEditor({
   const [history, setHistory] = useState<VenueElement[][]>([]);
   const [future, setFuture] = useState<VenueElement[][]>([]);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    try {
-      const layout = await ticketApi.getVenueLayout(eventId);
-      setPresetType(layout.presetType);
-      setCanvasWidth(layout.canvasWidth);
-      setCanvasHeight(layout.canvasHeight);
-      setElements(layout.layout.elements);
-      setSavedElements(layout.layout.elements);
-      setVersion(layout.version);
-      setTicketTypes(layout.ticketTypes.map((d) => toTicketType(d)));
-      setLockedBlockIds(new Set(layout.lockedBlockIds));
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 404) {
-        const types = await ticketApi.typesOf(eventId).catch(() => []);
-        setTicketTypes(types.map((d) => toTicketType(d)));
-        setVersion(null);
-        setElements([]);
-        setSavedElements([]);
-      } else {
-        toast.error("Không tải được cấu hình sơ đồ sự kiện.");
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [eventId]);
-
   useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+    let active = true;
+    ticketApi
+      .getVenueLayout(eventId)
+      .then((layout) => {
+        if (!active) return;
+        setPresetType(layout.presetType);
+        setCanvasWidth(layout.canvasWidth);
+        setCanvasHeight(layout.canvasHeight);
+        setElements(layout.layout.elements);
+        setSavedElements(layout.layout.elements);
+        setVersion(layout.version);
+        setTicketTypes(layout.ticketTypes.map((d) => toTicketType(d)));
+        setLockedBlockIds(new Set(layout.lockedBlockIds));
+      })
+      .catch(async (err) => {
+        if (!active) return;
+        if (err instanceof ApiError && err.status === 404) {
+          const types = await ticketApi.typesOf(eventId).catch(() => []);
+          if (!active) return;
+          setTicketTypes(types.map((d) => toTicketType(d)));
+          setVersion(null);
+          setElements([]);
+          setSavedElements([]);
+        } else {
+          toast.error("Không tải được cấu hình sơ đồ sự kiện.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [eventId]);
 
   const hasAnyLockedBlock = lockedBlockIds.size > 0;
   const totalSeats = useMemo(() => totalLayoutSeats(elements), [elements]);
@@ -414,16 +420,30 @@ export function VenueEditor({
         </div>
       </div>
 
-      {renderJsonModal?.({
-        mode: jsonModal,
-        close: () => setJsonModal(null),
-        presetType,
-        canvasWidth,
-        canvasHeight,
-        elements,
-        ticketTypes,
-        onApplyImport: applyImport,
-      })}
+      {jsonModal &&
+        (renderJsonModal ? (
+          renderJsonModal({
+            mode: jsonModal,
+            close: () => setJsonModal(null),
+            presetType,
+            canvasWidth,
+            canvasHeight,
+            elements,
+            ticketTypes,
+            onApplyImport: applyImport,
+          })
+        ) : (
+          <JsonIoModal
+            mode={jsonModal}
+            presetType={presetType}
+            canvasWidth={canvasWidth}
+            canvasHeight={canvasHeight}
+            elements={elements}
+            ticketTypes={ticketTypes}
+            onApplyImport={applyImport}
+            onClose={() => setJsonModal(null)}
+          />
+        ))}
     </div>
   );
 }
