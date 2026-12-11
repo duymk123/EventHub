@@ -42,6 +42,6 @@ public record OrderRefundedEvent(
      * @param quantity Số lượng vé của dòng, cần là số nguyên dương.
      */
     public record Item(
-            @NotNull UUID ticketTypeId, @NotNull @Pattern(regexp = "VIP|PREMIUM|STANDARD") String ticketTypeName,
+            @NotNull UUID ticketTypeId, @NotBlank @Size(max = 100) String ticketTypeName,
             @Positive int quantity) {}
 }
