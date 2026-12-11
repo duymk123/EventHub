@@ -266,13 +266,15 @@ function HolderStep({ event, rawSeats }: { event: Event; rawSeats: string }) {
   const { busy, run } = useAction();
   const verifyAction = useAction();
   const idempotencyKey = useRef<string | null>(null);
-  // Ghế khách chọn ở trang sự kiện (C12): "<tierId>:<B-07>", bỏ ghế lạ hoặc trùng.
+  // Ghế khách chọn ở trang sự kiện (C12 / Venue Layout): "<tierId>:<nhãn>" hoặc "<tierId>:GA#1".
   const [seatIds] = useState(() =>
     [...new Set(rawSeats.split(","))]
       .filter((s) => {
         const { tierId, code } = parseSeatId(s);
         const t = event.ticketTypes.find((t) => t.id === tierId);
-        return Boolean(t && hasSeat(t, code));
+        if (!t) return false;
+        if (t.seatingMode === "GA" && code.startsWith("GA#")) return true;
+        return Boolean(t.seatIds?.[code]) || hasSeat(t, code);
       })
       .slice(0, MAX_SEATS_PER_ORDER),
   );
@@ -310,8 +312,10 @@ function HolderStep({ event, rawSeats }: { event: Event; rawSeats: string }) {
     const items = new Map<string, CreateOrderDto["items"][number]>();
     for (const h of values.holders) {
       const tier = event.ticketTypes.find((t) => t.id === h.tierId);
-      const uuid = tier?.seatIds?.[h.seatLabel];
-      if (!tier || !uuid) throw new ApiError("SEAT_NOT_FOUND");
+      if (!tier) throw new ApiError("SEAT_NOT_FOUND");
+      const isGa = tier.seatingMode === "GA" || h.seatLabel.startsWith("GA#");
+      const uuid = isGa ? null : (tier.seatIds?.[h.seatLabel] ?? null);
+      if (!isGa && !uuid) throw new ApiError("SEAT_NOT_FOUND");
       const item = items.get(tier.id) ?? {
         ticketTypeId: tier.id,
         quantity: 0,

@@ -50,6 +50,9 @@ import {
 import type { Event } from "@/types";
 import { parseSeatId } from "@/lib/seats";
 import { SeatSelector } from "./venue";
+import { VenueBooking } from "../venue/booking/venue-booking";
+import { ticketApi } from "@/lib/api/endpoints";
+import type { VenueLayoutDto } from "@/types/api";
 import { toast } from "sonner";
 const PAGE_SIZE = 6;
 function categoryIconFor(name: string) {
@@ -545,6 +548,21 @@ export function EventDetail({
   const event = query.data;
   const router = useRouter();
   const [picked, setPicked] = useState<string[]>(initialSeats);
+  const [venueLayout, setVenueLayout] = useState<VenueLayoutDto | null>(null);
+  useEffect(() => {
+    let active = true;
+    ticketApi
+      .getVenueLayout(id)
+      .then((res) => {
+        if (active) setVenueLayout(res);
+      })
+      .catch(() => {
+        if (active) setVenueLayout(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id]);
   if (query.isLoading)
     return (
       <div className="container page-section">
@@ -670,12 +688,22 @@ export function EventDetail({
               từng ghế. Mỗi đơn tối đa 10 ghế, ghế được giữ 10 phút khi bạn tiếp
               tục sang bước thông tin.
             </p>
-            <SeatSelector
-              event={event}
-              selected={picked}
-              onChange={setPicked}
-              salesClosed={salesClosed}
-            />
+            {venueLayout ? (
+              <VenueBooking
+                event={event}
+                layout={venueLayout}
+                selected={picked}
+                onChange={setPicked}
+                salesClosed={salesClosed}
+              />
+            ) : (
+              <SeatSelector
+                event={event}
+                selected={picked}
+                onChange={setPicked}
+                salesClosed={salesClosed}
+              />
+            )}
           </section>
           <section id="about">
             <h2>Một cuộc hẹn với cảm xúc</h2>
