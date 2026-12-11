@@ -333,7 +333,7 @@ public class ReservationServiceImpl implements ReservationService {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("ticketId", ticket.getId());
             entry.put("ticketTypeId", holder.ticketTypeId());
-            entry.put("ticketTypeName", rs.getSeat().getTicketType().getName().name());
+            entry.put("ticketTypeName", rs.getSeat().getTicketType().getName());
             entry.put("seatId", rs.getSeat().getId());
             entry.put("seatLabel", rs.getSeatLabel());
             entry.put("holderName", ticket.getHolderName());
