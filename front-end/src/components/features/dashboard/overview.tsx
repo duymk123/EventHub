@@ -410,7 +410,7 @@ function Dashboard({
                       <td>{dateLabel(e.startTime, true)}</td>
                       <td>{rowsById.get(e.id)?.validTicketsLifetime ?? 0}</td>
                       <td>
-                        <EventLifecycleStatus event={e} now={now} />
+                        <EventLifecycleStatus event={{ status: e.status as Event["status"], startTime: e.startTime, endTime: e.startTime }} now={now} />
                       </td>
                       <td>
                         <Link

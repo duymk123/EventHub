@@ -658,10 +658,10 @@ function EditorForm({
           </Button>
         </div>
       </form>
-      {id && (
+      {existing?.id && (
         <section className="mt-6">
           <VenueEditor
-            eventId={id}
+            eventId={existing.id}
             onSaved={() => {
               void refresh(["organizer-event"], ["ticket-types"], ["seat-map"]);
             }}
