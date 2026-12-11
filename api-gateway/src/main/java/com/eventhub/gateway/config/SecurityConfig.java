@@ -90,10 +90,13 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.DELETE, "/api/v1/categories/*").hasRole(ADMIN)
 
                         // ---- Ticket
-                        .pathMatchers(HttpMethod.GET, "/api/v1/events/*/ticket-types", "/api/v1/ticket-types/*/seats")
+                        .pathMatchers(HttpMethod.GET, "/api/v1/events/*/ticket-types", "/api/v1/ticket-types/*/seats",
+                                "/api/v1/events/*/venue-layout", "/api/v1/events/*/venue-seats")
                         .permitAll()
+                        .pathMatchers(HttpMethod.PUT, "/api/v1/events/*/venue-layout").hasRole(ORGANIZER)
                         .pathMatchers(HttpMethod.POST, "/api/v1/ticket-types").hasRole(ORGANIZER)
                         .pathMatchers(HttpMethod.PUT, "/api/v1/ticket-types/*").hasRole(ORGANIZER)
+                        .pathMatchers(HttpMethod.DELETE, "/api/v1/ticket-types/*").hasRole(ORGANIZER)
                         .pathMatchers(HttpMethod.GET, "/api/v1/tickets/me", "/api/v1/tickets/*/qr").hasRole(CUSTOMER)
                         .pathMatchers(HttpMethod.POST, "/api/v1/gate/check-in", "/api/v1/gate/check-out")
                         .hasAnyRole(ORGANIZER, ADMIN)

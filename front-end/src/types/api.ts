@@ -108,7 +108,7 @@ export interface VenueElementDto {
   label?: string;
   width?: number;
   height?: number;
-  shape?: "rect" | "curved" | "round";
+  shape?: "rect" | "curved" | "round" | "circle" | "triangle" | "polygon";
   decorKind?: "field" | "aisle" | "foh" | "bar" | "label";
   ticketTypeId?: string;
   codePrefix?: string;
@@ -122,6 +122,7 @@ export interface VenueElementDto {
   seats?: number;
   radius?: number;
   capacity?: number;
+  points?: { x: number; y: number }[];
 }
 export interface VenueLayoutJsonDto {
   schemaVersion: number;

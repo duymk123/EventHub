@@ -1,7 +1,7 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Lock, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
-import { getElementBounds, totalLayoutSeats } from "@/lib/venue/seat-generator";
+import { getElementBounds, SEAT_GAP, SEAT_SIZE, totalLayoutSeats } from "@/lib/venue/seat-generator";
 import type { VenueElement } from "@/lib/venue/types";
 import type { TicketType } from "@/types";
 import type { VenueSeatsDto } from "@/types/api";
@@ -29,6 +29,7 @@ export interface VenueCanvasProps {
   highlightedTicketTypeId?: string | null;
   onSelectElement?: (id: string | null) => void;
   onMoveElement?: (id: string, x: number, y: number) => void;
+  onUpdateElement?: (id: string, patch: Partial<VenueElement>) => void;
   // Customer props
   selectedSeatIds?: Set<string>;
   gaQuantities?: Record<string, number>;
@@ -48,11 +49,13 @@ export function VenueCanvas({
   highlightedTicketTypeId,
   onSelectElement,
   onMoveElement,
+  onUpdateElement,
   selectedSeatIds = new Set(),
   gaQuantities = {},
   onSeatClick,
   onStandingClick,
 }: VenueCanvasProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -63,8 +66,25 @@ export function VenueCanvas({
   const dragRef = useRef<
     | { kind: "element"; id: string; startX: number; startY: number; origX: number; origY: number }
     | { kind: "pan"; startClientX: number; startClientY: number; origPanX: number; origPanY: number }
+    | { kind: "resize"; id: string; el: VenueElement; startX: number; startY: number; origW: number; origH: number }
+    | { kind: "vertex"; id: string; index: number; elX: number; elY: number; points: { x: number; y: number }[] }
     | null
   >(null);
+
+  // Chặn scroll trang web khi lăn chuột zoom bên trong khung canvas (non-passive listener)
+  useEffect(() => {
+    const node = containerRef.current;
+    if (!node) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (focusedBlockId) return;
+      const delta = e.deltaY < 0 ? 0.12 : -0.12;
+      setZoom((z) => Math.min(3, Math.max(0.5, +(z + delta).toFixed(2))));
+    };
+    node.addEventListener("wheel", onWheel, { passive: false });
+    return () => node.removeEventListener("wheel", onWheel);
+  }, [focusedBlockId]);
 
   const typeMap = useMemo(() => new Map(ticketTypes.map((t) => [t.id, t])), [ticketTypes]);
   const totalSeats = useMemo(() => totalLayoutSeats(elements), [elements]);
@@ -125,6 +145,35 @@ export function VenueCanvas({
     };
   }
 
+  function handlePointerDownResize(e: React.PointerEvent<SVGRectElement>, el: VenueElement) {
+    if (mode !== "editor" || e.button !== 0) return;
+    e.stopPropagation();
+    const pt = clientToSvg(e.clientX, e.clientY);
+    const b = getElementBounds(el);
+    dragRef.current = {
+      kind: "resize",
+      id: el.id,
+      el,
+      startX: pt.x,
+      startY: pt.y,
+      origW: b.w,
+      origH: b.h,
+    };
+  }
+
+  function handlePointerDownVertex(e: React.PointerEvent<SVGCircleElement>, el: VenueElement, index: number) {
+    if (mode !== "editor" || e.button !== 0 || !el.points) return;
+    e.stopPropagation();
+    dragRef.current = {
+      kind: "vertex",
+      id: el.id,
+      index,
+      elX: el.x,
+      elY: el.y,
+      points: el.points.map((p) => ({ ...p })),
+    };
+  }
+
   function handlePointerMove(e: React.PointerEvent<SVGSVGElement>) {
     const d = dragRef.current;
     if (!d) return;
@@ -133,6 +182,41 @@ export function VenueCanvas({
       const nextX = Math.round((d.origX + (pt.x - d.startX)) / SNAP_GRID) * SNAP_GRID;
       const nextY = Math.round((d.origY + (pt.y - d.startY)) / SNAP_GRID) * SNAP_GRID;
       onMoveElement?.(d.id, nextX, nextY);
+    } else if (d.kind === "resize" && mode === "editor") {
+      const pt = clientToSvg(e.clientX, e.clientY);
+      const dx = pt.x - d.startX;
+      const dy = pt.y - d.startY;
+      const locked = !!lockedBlockIds?.has(d.id);
+      const el = d.el;
+      if (el.type === "stage" || el.type === "decor" || (el.type === "standing" && el.shape !== "polygon")) {
+        const nextW = Math.max(40, Math.round((d.origW + dx) / SNAP_GRID) * SNAP_GRID);
+        const nextH = Math.max(30, Math.round((d.origH + dy) / SNAP_GRID) * SNAP_GRID);
+        onUpdateElement?.(d.id, { width: nextW, height: nextH });
+      } else if (el.type === "grid") {
+        const step = SEAT_SIZE + SEAT_GAP;
+        const nextRows = Math.max(1, Math.min(30, Math.round((d.origH + dy) / step)));
+        const nextCols = Math.max(2, Math.min(50, Math.round((d.origW + dx) / step)));
+        const patch: Partial<VenueElement> = { rows: locked ? Math.max(el.rows ?? 1, nextRows) : nextRows };
+        if (!locked) patch.seatsPerRow = nextCols;
+        onUpdateElement?.(d.id, patch);
+      } else if (el.type === "curved_grid") {
+        const rowStep = el.rowSpacing ?? 20;
+        const nextRows = Math.max(1, Math.min(30, Math.round((d.origH + dy) / rowStep)));
+        const nextCols = Math.max(4, Math.min(50, Math.round((d.origW + dx) / 16)));
+        const patch: Partial<VenueElement> = { rows: locked ? Math.max(el.rows ?? 1, nextRows) : nextRows };
+        if (!locked) patch.seatsPerRow = nextCols;
+        onUpdateElement?.(d.id, patch);
+      } else if (el.type === "table") {
+        const nextR = Math.max(18, Math.min(70, Math.round((el.radius ?? 26) + (dx + dy) / 3)));
+        onUpdateElement?.(d.id, { radius: nextR });
+      }
+    } else if (d.kind === "vertex" && mode === "editor") {
+      const pt = clientToSvg(e.clientX, e.clientY);
+      const relX = Math.round((pt.x - d.elX) / 5) * 5;
+      const relY = Math.round((pt.y - d.elY) / 5) * 5;
+      const nextPts = d.points.map((p, idx) => (idx === d.index ? { x: relX, y: relY } : p));
+      d.points = nextPts;
+      onUpdateElement?.(d.id, { points: nextPts });
     } else if (d.kind === "pan") {
       const dx = (e.clientX - d.startClientX) / zoom;
       const dy = (e.clientY - d.startClientY) / zoom;
@@ -151,14 +235,17 @@ export function VenueCanvas({
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-xl border border-slate-800 bg-slate-950 select-none">
+    <div
+      ref={containerRef}
+      className="relative h-full w-full overflow-hidden rounded-xl border border-[#232938] bg-[#0b0b14] overscroll-contain select-none"
+    >
       {/* Zoom / Pan / Overview HUD */}
       <div className="absolute right-3 bottom-3 z-20 flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900/90 p-1 backdrop-blur">
         {focusedBlockId && (
           <button
             type="button"
             onClick={() => setFocusedBlockId(null)}
-            className="flex items-center gap-1 rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-indigo-500"
+            className="flex items-center gap-1 rounded-md bg-[#7c3aed] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#6d28d9]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Toàn cảnh
@@ -205,32 +292,25 @@ export function VenueCanvas({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
-        onWheel={(e) => {
-          if (focusedBlockId) return;
-          e.preventDefault();
-          const delta = e.deltaY < 0 ? 0.12 : -0.12;
-          setZoom((z) => Math.min(3, Math.max(0.5, +(z + delta).toFixed(2))));
-        }}
       >
         <defs>
           <linearGradient id="venueStageGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#6366f1" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="#6366f1" stopOpacity="0.12" />
+            <stop offset="0%" stopColor="#7c3aed" stopOpacity="0.6" />
+            <stop offset="100%" stopColor="#7c3aed" stopOpacity="0.14" />
           </linearGradient>
           <linearGradient id="venueFieldGrad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#10b981" stopOpacity="0.22" />
             <stop offset="100%" stopColor="#10b981" stopOpacity="0.06" />
           </linearGradient>
           <radialGradient id="venueSpotGrad" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#6366f1" stopOpacity="0.2" />
-            <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
+            <stop offset="0%" stopColor="#7c3aed" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#7c3aed" stopOpacity="0" />
           </radialGradient>
           <pattern id="venueGridPattern" width="40" height="40" patternUnits="userSpaceOnUse">
-            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.035)" strokeWidth="1" />
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="1" />
           </pattern>
         </defs>
 
-        {/* Background subtle grid */}
         <rect x={-1000} y={-1000} width={canvasWidth + 2000} height={canvasHeight + 2000} fill="url(#venueGridPattern)" />
 
         {elements.map((el) => {
@@ -248,12 +328,11 @@ export function VenueCanvas({
           const typeSeatState = el.ticketTypeId ? venueSeats?.byTicketType[el.ticketTypeId] : undefined;
           const blockSeats = typeSeatState?.blocks?.[el.id];
 
+          const showCornerResize =
+            isSelectedEl && !(el.type === "standing" && el.shape === "polygon" && el.points && el.points.length >= 3);
+
           return (
-            <g
-              key={el.id}
-              transform={transform}
-              onPointerDown={(e) => handlePointerDownElement(e, el)}
-            >
+            <g key={el.id} transform={transform} onPointerDown={(e) => handlePointerDownElement(e, el)}>
               {el.type === "stage" && <StageBlock element={el} />}
               {el.type === "decor" && <DecorBlock element={el} />}
               {el.type === "grid" && (
@@ -310,7 +389,7 @@ export function VenueCanvas({
                 />
               )}
 
-              {/* Editor selection outline + lock indicator */}
+              {/* Selection frame */}
               {isSelectedEl && (
                 <rect
                   x={bounds.x - 6}
@@ -319,12 +398,47 @@ export function VenueCanvas({
                   height={bounds.h + 12}
                   rx={8}
                   fill="none"
-                  stroke="#ec4899"
+                  stroke="#a855f7"
                   strokeWidth={2}
                   strokeDasharray="5 3"
                   pointerEvents="none"
                 />
               )}
+
+              {/* Tay cầm góc dưới-phải để kéo phóng to / thu nhỏ trực tiếp bằng chuột */}
+              {showCornerResize && (
+                <rect
+                  x={bounds.x + bounds.w}
+                  y={bounds.y + bounds.h}
+                  width={12}
+                  height={12}
+                  rx={3}
+                  fill="#ffffff"
+                  stroke="#7c3aed"
+                  strokeWidth={2}
+                  style={{ cursor: "nwse-resize" }}
+                  onPointerDown={(e) => handlePointerDownResize(e, el)}
+                />
+              )}
+
+              {/* Các chấm đỉnh có thể kéo tự do để bóp dạng khu đứng polygon */}
+              {isSelectedEl &&
+                el.type === "standing" &&
+                el.shape === "polygon" &&
+                el.points?.map((p, idx) => (
+                  <circle
+                    key={idx}
+                    cx={el.x + p.x}
+                    cy={el.y + p.y}
+                    r={6.5}
+                    fill="#ffffff"
+                    stroke="#7c3aed"
+                    strokeWidth={2.2}
+                    style={{ cursor: "grab" }}
+                    onPointerDown={(e) => handlePointerDownVertex(e, el, idx)}
+                  />
+                ))}
+
               {isLocked && (
                 <g transform={`translate(${bounds.x + bounds.w - 14}, ${bounds.y - 14})`} pointerEvents="none">
                   <circle cx={8} cy={8} r={10} fill="#f59e0b" />
@@ -336,7 +450,6 @@ export function VenueCanvas({
         })}
       </svg>
 
-      {/* Seat Hover Tooltip */}
       {tooltip && mode === "customer" && (
         <div
           className="pointer-events-none fixed z-50 rounded-md border border-slate-700 bg-slate-900/95 px-2.5 py-1.5 text-xs text-slate-100 shadow-lg"

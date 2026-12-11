@@ -125,6 +125,21 @@ export function generateBlockSeats(el: VenueElement): GeneratedSeatPoint[] {
 }
 
 export function getElementBounds(el: VenueElement): { x: number; y: number; w: number; h: number } {
+  if (el.type === "standing" && el.shape === "polygon" && el.points && el.points.length >= 3) {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const p of el.points) {
+      const px = el.x + p.x;
+      const py = el.y + p.y;
+      if (px < minX) minX = px;
+      if (py < minY) minY = py;
+      if (px > maxX) maxX = px;
+      if (py > maxY) maxY = py;
+    }
+    return { x: minX, y: minY, w: Math.max(40, maxX - minX), h: Math.max(40, maxY - minY) };
+  }
   if (el.type === "stage" || el.type === "decor" || el.type === "standing") {
     return { x: el.x, y: el.y, w: el.width ?? 200, h: el.height ?? 60 };
   }

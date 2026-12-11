@@ -259,20 +259,90 @@ export function BlockInspector({
         )}
 
         {element.type === "standing" && (
-          <div>
-            <div className="flex justify-between text-[11px]">
-              <span className="text-[#5f5f6e]">Sức chứa (chỗ)</span>
-              <span className="font-mono font-semibold text-[#047857]">{element.capacity ?? 200}</span>
+          <div className="space-y-2.5">
+            <div>
+              <label className="mb-1 block text-[10px] font-semibold text-[#5f5f6e] uppercase">Hình dạng khu đứng</label>
+              <div className="grid grid-cols-2 gap-1">
+                {(
+                  [
+                    ["rect", "Chữ nhật"],
+                    ["circle", "Hình tròn"],
+                    ["triangle", "Tam giác"],
+                    ["polygon", "Đa giác kéo đỉnh"],
+                  ] as const
+                ).map(([sh, label]) => {
+                  const active = (element.shape ?? "rect") === sh;
+                  return (
+                    <button
+                      key={sh}
+                      type="button"
+                      onClick={() => {
+                        const w = element.width ?? 260;
+                        const h = element.height ?? 140;
+                        if (sh === "polygon") {
+                          const defaultPts =
+                            element.points && element.points.length >= 3
+                              ? element.points
+                              : [
+                                  { x: 0, y: 0 },
+                                  { x: w, y: 0 },
+                                  { x: w, y: h },
+                                  { x: 0, y: h },
+                                ];
+                          onChange({ shape: "polygon", points: defaultPts });
+                        } else {
+                          onChange({ shape: sh, points: undefined });
+                        }
+                      }}
+                      className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${
+                        active
+                          ? "border-[#7c3aed] bg-[#7c3aed]/10 text-[#7c3aed]"
+                          : "border-[#e5e5ec] bg-white text-[#5f5f6e] hover:bg-[#f1f1f5]"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              {element.shape === "polygon" && element.points && (
+                <div className="mt-1.5 flex items-center justify-between gap-1">
+                  <span className="text-[10px] text-[#5f5f6e]">Kéo chấm trắng trên bản đồ ({element.points.length} đỉnh)</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const pts = element.points ?? [];
+                      if (pts.length >= 12) return;
+                      const last = pts[pts.length - 1];
+                      const first = pts[0];
+                      const mid = {
+                        x: Math.round((last.x + first.x) / 2),
+                        y: Math.round((last.y + first.y) / 2) + 15,
+                      };
+                      onChange({ points: [...pts, mid] });
+                    }}
+                    className="rounded border border-[#7c3aed]/30 bg-[#7c3aed]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#7c3aed] hover:bg-[#7c3aed]/20"
+                  >
+                    + Thêm đỉnh
+                  </button>
+                </div>
+              )}
             </div>
-            <input
-              type="range"
-              min={minCap}
-              max={2000}
-              step={10}
-              value={element.capacity ?? 200}
-              onChange={(e) => onChange({ capacity: Number(e.target.value) })}
-              className="w-full accent-[#047857]"
-            />
+            <div>
+              <div className="flex justify-between text-[11px]">
+                <span className="text-[#5f5f6e]">Sức chứa (chỗ)</span>
+                <span className="font-mono font-semibold text-[#047857]">{element.capacity ?? 200}</span>
+              </div>
+              <input
+                type="range"
+                min={minCap}
+                max={2000}
+                step={10}
+                value={element.capacity ?? 200}
+                onChange={(e) => onChange({ capacity: Number(e.target.value) })}
+                className="w-full accent-[#047857]"
+              />
+            </div>
           </div>
         )}
 

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -33,7 +34,8 @@ public record VenueElementDto(
         Integer rowSpacing,
         Integer seats,
         Integer radius,
-        Integer capacity) {
+        Integer capacity,
+        List<Map<String, Double>> points) {
 
     public boolean isSellable() {
         return "grid".equals(type) || "curved_grid".equals(type) || "table".equals(type) || "standing".equals(type);

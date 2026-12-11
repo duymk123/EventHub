@@ -126,7 +126,7 @@ export function AuthPage({
               <Input
                 id="auth-name"
                 {...form.register("name")}
-                placeholder="Nguyễn Minh Anh"
+                placeholder="Đinh Đức Mạnh"
               />
               {form.formState.errors.name && (
                 <p className="form-error">

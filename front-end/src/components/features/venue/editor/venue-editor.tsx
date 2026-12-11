@@ -171,7 +171,10 @@ export function VenueEditor({
       ticketTypeId: ticketTypeKey ? keyToId.get(ticketTypeKey) : undefined,
     }));
 
-    setTicketTypes(nextTypes);
+    const usedIds = new Set(mapped.map((e) => e.ticketTypeId).filter(Boolean));
+    const cleanedTypes = nextTypes.filter((t) => !t.id.startsWith("draft-") || usedIds.has(t.id));
+
+    setTicketTypes(cleanedTypes);
     setPresetType(nextPreset);
     setCanvasWidth(w);
     setCanvasHeight(h);
@@ -335,10 +338,26 @@ export function VenueEditor({
         expectedVersion: version,
       });
 
+      // 5. Tự động xóa các hạng vé thừa có quota = 0 (không được block nào dùng & chưa có lịch sử)
+      const finalUsedIds = new Set(saved.layout.elements.map((e) => e.ticketTypeId).filter(Boolean) as string[]);
+      const keptTypes: TicketType[] = [];
+      for (const dto of saved.ticketTypes) {
+        const mapped = toTicketType(dto);
+        if (mapped.quota === 0 && !finalUsedIds.has(mapped.id)) {
+          try {
+            await ticketApi.deleteType(mapped.id);
+            continue;
+          } catch {
+            // Nếu hạng vé có lịch sử đặt vé không xóa được thì giữ lại
+          }
+        }
+        keptTypes.push(mapped);
+      }
+
       setVersion(saved.version);
       setElements(saved.layout.elements);
       setSavedElements(saved.layout.elements);
-      setTicketTypes(saved.ticketTypes.map((d) => toTicketType(d)));
+      setTicketTypes(keptTypes);
       setLockedBlockIds(new Set(saved.lockedBlockIds));
       toast.success("Đã lưu sơ đồ địa điểm và đồng bộ ghế thành công!");
       onSaved?.();
@@ -500,6 +519,7 @@ export function VenueEditor({
             highlightedTicketTypeId={highlightedTypeId}
             onSelectElement={setSelectedElId}
             onMoveElement={(id, x, y) => updateElement(id, { x, y })}
+            onUpdateElement={updateElement}
           />
           {!previewMode && selectedEl && (
             <BlockInspector

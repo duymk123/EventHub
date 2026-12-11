@@ -106,13 +106,13 @@ class VenueLayoutServiceImplTest {
         when(seats.countByTypeAndStatus(anyList())).thenReturn(List.of());
 
         VenueElementDto grid = new VenueElementDto("blk_vip", "grid", 100, 100, 0.0, "VIP",
-                null, null, null, null, vipType.getId(), "VIP", 2, 3, null, null, null, null, null, null, null, null);
+                null, null, null, null, vipType.getId(), "VIP", 2, 3, null, null, null, null, null, null, null, null, null);
         VenueElementDto table = new VenueElementDto("blk_t1", "table", 300, 200, 0.0, "Bàn 1",
-                null, null, "round", null, vipType.getId(), "T01", null, null, null, null, null, null, null, 4, 30, null);
+                null, null, "round", null, vipType.getId(), "T01", null, null, null, null, null, null, null, 4, 30, null, null);
         VenueElementDto gaLeft = new VenueElementDto("blk_gal", "standing", 50, 350, 0.0, "GA Trái",
-                200, 120, null, null, gaType.getId(), "GAL", null, null, null, null, null, null, null, null, null, 5);
+                200, 120, null, null, gaType.getId(), "GAL", null, null, null, null, null, null, null, null, null, 5, null);
         VenueElementDto gaRight = new VenueElementDto("blk_gar", "standing", 550, 350, 0.0, "GA Phải",
-                200, 120, null, null, gaType.getId(), "GAR", null, null, null, null, null, null, null, null, null, 5);
+                200, 120, null, null, gaType.getId(), "GAR", null, null, null, null, null, null, null, null, null, 5, null);
 
         SaveVenueLayoutRequest req = new SaveVenueLayoutRequest(
                 VenuePresetType.CONCERT_STAGE, 1000, 640,
@@ -143,16 +143,16 @@ class VenueLayoutServiceImplTest {
 
         // Standing attached to ASSIGNED vipType
         VenueElementDto badStanding = new VenueElementDto("blk_1", "standing", 0, 0, 0.0, "Bad",
-                100, 100, null, null, vipType.getId(), "GA1", null, null, null, null, null, null, null, null, null, 10);
+                100, 100, null, null, vipType.getId(), "GA1", null, null, null, null, null, null, null, null, null, 10, null);
         BusinessException ex1 = assertThrows(BusinessException.class, () -> service.saveLayout(organizer, eventId,
                 new SaveVenueLayoutRequest(VenuePresetType.BLANK, 1000, 640, new VenueLayoutJson(1, List.of(badStanding)), null)));
         assertEquals(ErrorCode.GA_BLOCK_SEATING_MODE_MISMATCH, ex1.getErrorCode());
 
         // Duplicate codePrefix
         VenueElementDto g1 = new VenueElementDto("blk_1", "grid", 0, 0, 0.0, "G1",
-                null, null, null, null, vipType.getId(), "VIP", 2, 2, null, null, null, null, null, null, null, null);
+                null, null, null, null, vipType.getId(), "VIP", 2, 2, null, null, null, null, null, null, null, null, null);
         VenueElementDto g2 = new VenueElementDto("blk_2", "grid", 100, 0, 0.0, "G2",
-                null, null, null, null, vipType.getId(), "VIP", 2, 2, null, null, null, null, null, null, null, null);
+                null, null, null, null, vipType.getId(), "VIP", 2, 2, null, null, null, null, null, null, null, null, null);
         BusinessException ex2 = assertThrows(BusinessException.class, () -> service.saveLayout(organizer, eventId,
                 new SaveVenueLayoutRequest(VenuePresetType.BLANK, 1000, 640, new VenueLayoutJson(1, List.of(g1, g2)), null)));
         assertEquals(ErrorCode.DUPLICATE_BLOCK_PREFIX, ex2.getErrorCode());
@@ -187,7 +187,7 @@ class VenueLayoutServiceImplTest {
     void enforcesLockedBlockRules() throws Exception {
         when(ticketTypes.findByEventId(eventId)).thenReturn(List.of(vipType));
         VenueElementDto oldGrid = new VenueElementDto("blk_1", "grid", 100, 100, 0.0, "VIP",
-                null, null, null, null, vipType.getId(), "VIP", 3, 4, null, null, null, null, null, null, null, null);
+                null, null, null, null, vipType.getId(), "VIP", 3, 4, null, null, null, null, null, null, null, null, null);
         EventVenueLayout existing = new EventVenueLayout();
         existing.setEventId(eventId);
         existing.setVersion(1);
@@ -197,7 +197,7 @@ class VenueLayoutServiceImplTest {
 
         // Decreasing rows on locked block -> SEAT_LAYOUT_LOCKED
         VenueElementDto shrunkGrid = new VenueElementDto("blk_1", "grid", 120, 140, 15.0, "VIP",
-                null, null, null, null, vipType.getId(), "VIP", 2, 4, null, null, null, null, null, null, null, null);
+                null, null, null, null, vipType.getId(), "VIP", 2, 4, null, null, null, null, null, null, null, null, null);
         BusinessException ex = assertThrows(BusinessException.class, () -> service.saveLayout(organizer, eventId,
                 new SaveVenueLayoutRequest(VenuePresetType.CONCERT_STAGE, 1000, 640,
                         new VenueLayoutJson(1, List.of(shrunkGrid)), 1)));
