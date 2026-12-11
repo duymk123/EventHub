@@ -42,7 +42,7 @@ public class OrderHolder {
     private UUID seatId;
 
     /** Snapshot nhãn ghế (vd B-07) từ phản hồi reserve của Ticket. */
-    @Column(name = "seat_label", nullable = false, length = 8)
+    @Column(name = "seat_label", nullable = false, length = 24)
     private String seatLabel;
 
     @Column(name = "holder_name", nullable = false, length = 100)

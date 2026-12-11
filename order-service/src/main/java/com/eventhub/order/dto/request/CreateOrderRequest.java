@@ -16,7 +16,7 @@ import java.util.UUID;
  */
 public record CreateOrderRequest(
         @NotNull UUID eventId,
-        @NotEmpty @Size(max = 3) List<@Valid @NotNull OrderItemInput> items) {
+        @NotEmpty @Size(max = 10) List<@Valid @NotNull OrderItemInput> items) {
 
     /** Mỗi vé một holder và một ghế: số phần tử holders bằng quantity, tổng cả đơn tối đa 10 (C12). */
     public record OrderItemInput(
@@ -30,7 +30,7 @@ public record CreateOrderRequest(
      * C02: holderEmail null thì vé gửi về email đã xác minh của người mua.
      */
     public record HolderInput(
-            @NotNull UUID seatId,
+            UUID seatId,
             @NotBlank @Size(max = 100) String holderName,
             @Email @Size(max = 255) String holderEmail,
             @Size(max = 20) String holderPhone) {

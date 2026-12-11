@@ -53,8 +53,8 @@ public class TicketClient {
                               Instant eventStartTime, List<ReservedItem> items) {
     }
 
-    /** C12: giữ đúng các ghế khách chọn của một zone. */
-    public record ReserveItem(UUID ticketTypeId, List<UUID> seatIds) {
+    /** C12 / Venue Layout: giữ ghế ASSIGNED (seatIds) hoặc vé đứng GA (gaQuantity). */
+    public record ReserveItem(UUID ticketTypeId, List<UUID> seatIds, Integer gaQuantity) {
     }
 
     private record ReserveRequest(UUID orderId, UUID eventId, Instant expiresAt, List<ReserveItem> items) {
