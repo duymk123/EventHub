@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CircularLoading } from "@/components/ui/circular-loading";
 import {
   useCategories,
   useEventSearch,
@@ -565,8 +566,16 @@ export function EventDetail({
   }, [id]);
   if (query.isLoading)
     return (
-      <div className="container page-section">
-        <DataBoundary loading>{null}</DataBoundary>
+      <div className="container event-loading" aria-busy="true">
+        <CircularLoading label="Đang mở sự kiện" />
+        <div className="event-loading-skeleton" aria-hidden="true">
+          <div className="skeleton event-loading-image" />
+          <div className="event-loading-lines">
+            <div className="skeleton h-5! w-1/4" />
+            <div className="skeleton h-10! w-3/4" />
+            <div className="skeleton h-5! w-1/2" />
+          </div>
+        </div>
       </div>
     );
   const notFound = query.error instanceof ApiError && query.error.status === 404;

@@ -65,6 +65,7 @@ x-backend-env: &backend-env
   DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
   JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
 
+ 
 services:
   # ───────────────────────────── Hạ tầng ─────────────────────────────
   kafka:

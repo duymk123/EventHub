@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -18,6 +18,7 @@ import {
   Mail,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CircularLoading } from "@/components/ui/circular-loading";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -49,9 +50,41 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const unread = useUnreadCount();
   const categories = useCategories();
   const [menu, setMenu] = useState(false);
+  const [navigationPending, setNavigationPending] = useState(false);
+  const navigationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const previousPath = useRef(path);
   const workspace = path.startsWith("/organizer") || path.startsWith("/admin");
+
+  const showNavigationFeedback = useCallback(() => {
+    setNavigationPending(true);
+    if (navigationTimer.current) window.clearTimeout(navigationTimer.current);
+    navigationTimer.current = window.setTimeout(() => {
+      setNavigationPending(false);
+      navigationTimer.current = null;
+    }, 1000);
+  }, []);
+
+  useEffect(() => {
+    if (previousPath.current === path) return;
+    previousPath.current = path;
+    showNavigationFeedback();
+  }, [path, showNavigationFeedback]);
+
+  useEffect(() => {
+    return () => {
+      if (navigationTimer.current) window.clearTimeout(navigationTimer.current);
+    };
+  }, []);
+
   return (
     <>
+      {navigationPending && (
+        <div className="navigation-loading-overlay">
+          <div className="navigation-loading-panel">
+            <CircularLoading label="Đang chuyển trang" />
+          </div>
+        </div>
+      )}
       <a href="#main" className="skip-link">
         Đến nội dung chính
       </a>
@@ -62,6 +95,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link
               className={path === "/" ? "active" : ""}
               href="/explore"
+              onNavigate={showNavigationFeedback}
             >
               Khám phá
             </Link>
@@ -72,7 +106,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="category-menu">
                 <DropdownMenuItem asChild>
-                  <Link href="/explore" className="category-menu-link">
+                  <Link
+                    href="/explore"
+                    className="category-menu-link"
+                    onNavigate={showNavigationFeedback}
+                  >
                     Tất cả sự kiện
                   </Link>
                 </DropdownMenuItem>
@@ -82,6 +120,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     <Link
                       href={`/explore?category=${encodeURIComponent(category.id)}`}
                       className="category-menu-link"
+                      onNavigate={showNavigationFeedback}
                     >
                       {category.name}
                     </Link>

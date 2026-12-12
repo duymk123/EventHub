@@ -171,6 +171,127 @@ textarea:focus-visible {
 .brand-dot {
   color: var(--primary);
 }
+.circular-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-family: var(--font-body), sans-serif;
+}
+.circular-loading-orbit {
+  position: relative;
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border: 3px solid #ece6fb;
+  border-radius: 50%;
+}
+.circular-loading-orbit::before {
+  position: absolute;
+  inset: -3px;
+  border: 3px solid transparent;
+  border-top-color: var(--primary);
+  border-right-color: #aa84f4;
+  border-radius: 50%;
+  animation: circular-loading-spin 850ms linear infinite;
+  content: "";
+}
+.circular-loading-orbit > span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 6px #f2edfc;
+}
+.circular-loading-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.route-loading {
+  padding-top: 42px;
+  padding-bottom: 72px;
+}
+.route-loading-content {
+  margin-top: 42px;
+}
+.event-loading {
+  min-height: 590px;
+  padding-top: 40px;
+  padding-bottom: 72px;
+}
+.event-loading-skeleton {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(220px, 1fr);
+  gap: 28px;
+  align-items: center;
+  margin-top: 22px;
+}
+.event-loading-image {
+  min-height: 300px;
+  border-radius: 16px;
+}
+.event-loading-lines {
+  display: grid;
+  gap: 18px;
+}
+.navigation-loading-overlay {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(255 255 255 / 78%);
+  backdrop-filter: blur(5px);
+  animation: navigation-loading-in 140ms ease-out both;
+}
+.navigation-loading-panel {
+  display: grid;
+  width: 184px;
+  aspect-ratio: 1;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 16px 48px rgb(22 22 29 / 10%);
+  place-items: center;
+}
+@keyframes navigation-loading-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes circular-loading-spin {
+  to { transform: rotate(360deg); }
+}
+@media (max-width: 640px) {
+  .route-loading,
+  .event-loading {
+    padding-top: 28px;
+    padding-bottom: 48px;
+  }
+  .route-loading-content {
+    margin-top: 28px;
+  }
+  .event-loading-skeleton {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .event-loading-image {
+    min-height: 210px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .navigation-loading-overlay {
+    animation: none;
+  }
+  .circular-loading-orbit::before {
+    animation: none;
+  }
+}
 .desktop-nav {
   display: flex;
   align-items: center;
