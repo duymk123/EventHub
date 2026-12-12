@@ -10,5 +10,5 @@ import java.util.UUID;
 
 public record CreateTicketTypesRequest(
         @NotNull UUID eventId,
-        @NotEmpty @Size(max = 3) List<@Valid @NotNull TicketTypeInput> ticketTypes) {
+        @NotEmpty @Size(max = 50) List<@Valid @NotNull TicketTypeInput> ticketTypes) {
 }

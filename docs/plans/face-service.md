@@ -196,7 +196,7 @@ Cần index `tickets(ticket_type_id, status, owner_user_id)`. Kiểm `EXPLAIN` v
 - Cấu hình mới: `eventhub.face.base-url` (`FACE_SERVICE_URL`), `eventhub.face.match-token-secret` (`FACE_MATCH_TOKEN_SECRET`, ≥ 32 byte), `eventhub.face.match-token-ttl` (mặc định `PT60S`), `spring.servlet.multipart.max-file-size: 1MB`.
 - `eventhub.face.enabled` (mặc định `false`): tắt thì endpoint mặt trả 404, frontend ẩn nút. Bật dần, không ảnh hưởng QR.
 
-### 6.4 Migration `V2__face_scan.sql`
+### 6.4 Migration `V3__face_scan.sql`
 
 ```sql
 ALTER TABLE ticket_scans
@@ -382,7 +382,7 @@ Chủ dự án đồng ý các đề xuất D1–D7 ở §13. Code nằm ở `fa
 |---|---|
 | face-service | Đã code: FastAPI, ONNX Runtime CPU tự cài SCRFD + ArcFace (không dùng gói `insightface` để khỏi biên dịch C++), liveness MiniFASNet chuyển sang ONNX lúc build image, MySQL `eventhub_face` (migration `face-service/migrations`), embedding mã hóa AES-256-GCM với AAD là `user_id`, cache RAM một instance |
 | Đăng ký mặt | Đã code 1–3 ảnh (frontend chụp 3 khung cách nhau 300 ms), kiểm cùng một người, liveness, chặn một mặt nhiều tài khoản (D5, bật bằng `FACE_DUPLICATE_CHECK`), nhật ký đồng ý |
-| Ticket | Đã code: Flyway `V2__face_scan.sql`, `GateScanSupport` dùng chung cho QR và mặt, `FaceGateService`, `FaceClient`, `FaceMatchTokens`, 4 endpoint `/gate/*/face*`, giới hạn 30 lần/phút mỗi người quét, cờ `eventhub.face.enabled` |
+| Ticket | Đã code: Flyway `V3__face_scan.sql`, `GateScanSupport` dùng chung cho QR và mặt, `FaceGateService`, `FaceClient`, `FaceMatchTokens`, 4 endpoint `/gate/*/face*`, giới hạn 30 lần/phút mỗi người quét, cờ `eventhub.face.enabled` |
 | Gateway | Đã thêm route `face-service` và 4 đường quét mặt vào route `ticket-service`, luật quyền tương ứng |
 | Frontend | Đã code: mục "Check-in bằng khuôn mặt" ở trang tài khoản (chỉ CUSTOMER), công tắc "Mã QR / Khuôn mặt" ở trang soát vé, hộp chọn vé khi nhiều vé, nút chuyển sang QR khi thất bại. Bật bằng `NEXT_PUBLIC_FACE_CHECKIN=true` |
 | Phát hiện mặt trong trình duyệt (F3) | Đã code 2026-12-11: MediaPipe BlazeFace (`@mediapipe/tasks-vision`), WASM chép vào `public/mediapipe/wasm` bằng `scripts/copy-mediapipe.mjs` (predev/prebuild), model `blaze_face_short_range.tflite` nằm sẵn trong `public/mediapipe`, không qua CDN. Hiện gợi ý (chưa thấy mặt, lại gần, vào giữa, chỉ một người); ở trang soát vé tự chụp khi mặt đạt yêu cầu ~0,6 giây, rồi chờ người đó rời khung hình hoặc 6 giây. Tải lỗi thì vẫn dùng nút bấm |

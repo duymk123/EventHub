@@ -62,6 +62,28 @@ public interface SeatRepository extends JpaRepository<Seat, UUID> {
     @Query("delete from Seat s where s.ticketType.id = :typeId and s.rowIndex > :rowIndex")
     int deleteRowsAfter(@Param("typeId") UUID typeId, @Param("rowIndex") int rowIndex);
 
+    @EntityGraph(attributePaths = "ticketType")
+    @Query("select s from Seat s where s.ticketType.eventId = :eventId order by s.ticketType.id, s.blockId, s.rowIndex, s.seatNumber")
+    List<Seat> findByEventId(@Param("eventId") UUID eventId);
+
+    List<Seat> findByTicketTypeIdAndBlockIdOrderByRowIndexAscSeatNumberAsc(UUID ticketTypeId, String blockId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("delete from Seat s where s.ticketType.id = :typeId and s.blockId = :blockId")
+    int deleteByTicketTypeIdAndBlockId(@Param("typeId") UUID typeId, @Param("blockId") String blockId);
+
+    @Modifying(flushAutomatically = true)
+    @Query("delete from Seat s where s.ticketType.eventId = :eventId and s.blockId = :blockId")
+    int deleteByEventIdAndBlockId(@Param("eventId") UUID eventId, @Param("blockId") String blockId);
+
+    long countByTicketTypeId(UUID ticketTypeId);
+
+    /** Lay toi da `limit` slot trong cho GA mot cach atomic khong chan nhau giua cac giao dich song song. */
+    @Query(value = "SELECT * FROM seats WHERE ticket_type_id = :ticketTypeId AND status = 'AVAILABLE' "
+            + "ORDER BY block_id ASC, row_index ASC, seat_number ASC LIMIT :limit FOR UPDATE SKIP LOCKED",
+            nativeQuery = true)
+    List<Seat> findAvailableForGaUpdate(@Param("ticketTypeId") String ticketTypeId, @Param("limit") int limit);
+
     interface SeatCountRow {
         UUID getTicketTypeId();
 

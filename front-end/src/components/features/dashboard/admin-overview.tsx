@@ -38,11 +38,15 @@ const STATUS_COLOR: Record<EventStatus, string> = {
   CLOSED: "var(--viz-muted-strong)",
   REJECTED: "var(--viz-bad)",
 };
-const TIER_COLOR = {
+const TIER_COLOR: Record<string, string> = {
   STANDARD: "var(--viz-series-1)",
   PREMIUM: "var(--viz-series-2)",
   VIP: "var(--viz-series-3)",
-} as const;
+};
+// Tên khu vé giờ do organizer tự đặt (venue layout): tên lạ thì xoay vòng theo thứ tự.
+const SERIES_COLORS = ["var(--viz-series-1)", "var(--viz-series-2)", "var(--viz-series-3)"];
+const tierColor = (name: string, index: number) =>
+  TIER_COLOR[name] ?? SERIES_COLORS[index % SERIES_COLORS.length];
 const ROLES: Role[] = ["CUSTOMER", "ORGANIZER", "ADMIN"];
 const ROLE_COLOR: Record<Role, string> = {
   CUSTOMER: "var(--viz-series-1)",
@@ -181,11 +185,11 @@ export function AdminOverview() {
     refunded: p.refundedAmount,
     sold: p.ticketsSold,
   }));
-  const tiers = (overview.data?.byTicketType ?? []).map((t) => ({
+  const tiers = (overview.data?.byTicketType ?? []).map((t, i) => ({
     key: t.ticketTypeName,
     label: t.ticketTypeName,
     value: t.ticketsSold,
-    color: TIER_COLOR[t.ticketTypeName],
+    color: tierColor(t.ticketTypeName, i),
     revenue: t.netRevenue,
   }));
   const top = [...revenueRows]

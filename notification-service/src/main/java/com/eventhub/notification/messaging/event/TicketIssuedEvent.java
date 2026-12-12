@@ -53,11 +53,11 @@ public record TicketIssuedEvent(
      */
     public record Ticket(
             @NotNull UUID ticketId, @NotNull UUID ticketTypeId,
-            @NotNull @Pattern(regexp = "VIP|PREMIUM|STANDARD") String ticketTypeName,
+            @NotBlank @Size(max = 100) String ticketTypeName,
             @NotBlank @Size(max = 255) String holderName,
             @Email @Size(max = 255) String holderEmail,
             @NotBlank @Size(max = 2048) String qrCodeValue,
             UUID seatId,
-            @Size(max = 8) String seatLabel) {
+            @Size(max = 24) String seatLabel) {
     }
 }

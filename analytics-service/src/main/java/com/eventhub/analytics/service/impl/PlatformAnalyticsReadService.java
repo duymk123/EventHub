@@ -145,7 +145,6 @@ public class PlatformAnalyticsReadService {
 
     private static List<TicketTypeTotals> byTicketType(List<TicketTypeRow> rows) {
         Map<String, TicketTypeTotals> byName = new LinkedHashMap<>();
-        TIER_ORDER.forEach(name -> byName.put(name, new TicketTypeTotals(name, 0, BigDecimal.ZERO)));
         for (TicketTypeRow row : rows) {
             byName.put(row.name(), new TicketTypeTotals(row.name(), row.validTickets(), row.netRevenue()));
         }

@@ -46,7 +46,7 @@ public class Ticket {
     @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "seat_id", nullable = false)
     private Seat seat;
 
-    @Column(name = "seat_label", nullable = false, length = 8)
+    @Column(name = "seat_label", nullable = false, length = 24)
     private String seatLabel;
 
     @JdbcTypeCode(SqlTypes.CHAR) @Column(name = "owner_user_id", nullable = false, length = 36)

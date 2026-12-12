@@ -6,6 +6,7 @@ import com.eventhub.ticket.common.ErrorCode;
 import com.eventhub.ticket.common.ReservationStatus;
 import com.eventhub.ticket.common.SeatLabels;
 import com.eventhub.ticket.common.SeatStatus;
+import com.eventhub.ticket.common.SeatingMode;
 import com.eventhub.ticket.common.TicketStatus;
 import com.eventhub.ticket.common.TicketTypeStatus;
 import com.eventhub.ticket.dto.request.ConfirmRequest;
@@ -40,6 +41,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -92,33 +94,59 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     public ReservationResponse reserve(ReserveRequest request) {
-        Map<UUID, UUID> typeOfSeat = requestedSeats(request);
-        Optional<ReservationResponse> existing = findExisting(request.orderId(), request.eventId(), typeOfSeat.keySet());
+        RequestedAllocation allocation = requestedAllocation(request);
+        Optional<ReservationResponse> existing = findExisting(request.orderId(), request.eventId(), allocation);
         if (existing.isPresent()) {
             return existing.get();
         }
-        // Ghế phải tồn tại, đúng hạng/sự kiện, hạng đang bán.
-        List<Seat> chosen = seats.findByIdIn(typeOfSeat.keySet());
-        if (chosen.size() != typeOfSeat.size()) {
+        // 1. Validate assigned seats
+        List<Seat> chosen = allocation.assignedTypeOfSeat().isEmpty()
+                ? List.of()
+                : seats.findByIdIn(allocation.assignedTypeOfSeat().keySet());
+        if (chosen.size() != allocation.assignedTypeOfSeat().size()) {
             throw seatNotFound();
         }
         for (Seat seat : chosen) {
             TicketType type = seat.getTicketType();
-            if (!type.getId().equals(typeOfSeat.get(seat.getId())) || !request.eventId().equals(type.getEventId())) {
+            if (!type.getId().equals(allocation.assignedTypeOfSeat().get(seat.getId()))
+                    || !request.eventId().equals(type.getEventId())) {
                 throw seatNotFound();
+            }
+            if (type.getSeatingMode() == SeatingMode.GA) {
+                throw new BusinessException(ErrorCode.VALIDATION_ERROR, "GA ticket type must reserve by gaQuantity");
             }
             if (type.getStatus() != TicketTypeStatus.ACTIVE) {
                 throw new BusinessException(ErrorCode.TICKET_TYPE_NOT_ON_SALE, "Ticket type " + type.getName()
                         + " is not on sale");
             }
         }
+        // 2. Validate GA ticket types
+        if (!allocation.gaQtyByType().isEmpty()) {
+            List<TicketType> gaTypes = types.findAllById(allocation.gaQtyByType().keySet());
+            if (gaTypes.size() != allocation.gaQtyByType().size()) {
+                throw new BusinessException(ErrorCode.TICKET_TYPE_NOT_FOUND, "Ticket type not found");
+            }
+            for (TicketType type : gaTypes) {
+                if (!request.eventId().equals(type.getEventId())) {
+                    throw new BusinessException(ErrorCode.TICKET_TYPE_NOT_FOUND, "Ticket type not found");
+                }
+                if (type.getSeatingMode() != SeatingMode.GA) {
+                    throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+                            "Assigned ticket type must specify explicit seatIds");
+                }
+                if (type.getStatus() != TicketTypeStatus.ACTIVE) {
+                    throw new BusinessException(ErrorCode.TICKET_TYPE_NOT_ON_SALE, "Ticket type " + type.getName()
+                            + " is not on sale");
+                }
+            }
+        }
+
         InternalEventResponse event = eventClient.getInternal(request.eventId());
         if (!event.isPublished()) {
             throw new BusinessException(ErrorCode.TICKET_TYPE_NOT_ON_SALE, "Event is not on sale");
         }
         Instant now = clock.instant();
         if (event.startTime() != null && !now.isBefore(event.startTime())) {
-            // C17: ngừng bán khi sự kiện bắt đầu, kể cả khi organizer chưa chuyển CLOSED.
             throw new BusinessException(ErrorCode.TICKET_TYPE_NOT_ON_SALE, "Event has already started");
         }
         Instant latest = now.plus(reservationTtl);
@@ -127,38 +155,58 @@ public class ReservationServiceImpl implements ReservationService {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, "expiresAt must be in the future");
         }
         if (expiresAt.isAfter(latest)) {
-            // Ticket cấp tối đa TTL (C16: 10 phút); giá trị trả về là hạn chính thức Order phải dùng.
             expiresAt = latest;
         }
         Instant deadline = expiresAt;
-        Map<UUID, String> labels = chosen.stream().collect(Collectors.toMap(Seat::getId, Seat::getLabel));
+        Map<UUID, String> assignedLabels = chosen.stream().collect(Collectors.toMap(Seat::getId, Seat::getLabel));
         try {
-            return tx.execute(status -> createReservation(request, typeOfSeat, labels, now, deadline,
+            return tx.execute(status -> createReservation(request, allocation, assignedLabels, now, deadline,
                     event.startTime()));
         } catch (DataIntegrityViolationException error) {
-            // Thua cuộc đua UNIQUE(order_id): transaction kia đã thắng, đọc lại ở transaction mới và so payload.
-            return findExisting(request.orderId(), request.eventId(), typeOfSeat.keySet()).orElseThrow(() -> error);
+            return findExisting(request.orderId(), request.eventId(), allocation).orElseThrow(() -> error);
         } catch (BusinessException error) {
             if (error.getErrorCode() != ErrorCode.SEAT_TAKEN) {
                 throw error;
             }
-            // Transaction đã rollback; đọc lại để báo đúng các ghế người khác đang giữ/đã mua.
-            List<UUID> taken = seats.findByIdIn(typeOfSeat.keySet()).stream()
-                    .filter(seat -> seat.getStatus() != SeatStatus.AVAILABLE)
-                    .map(Seat::getId).sorted().toList();
-            throw new BusinessException(ErrorCode.SEAT_TAKEN, "Some seats were just taken", taken);
+            List<UUID> taken = allocation.assignedTypeOfSeat().isEmpty()
+                    ? List.of()
+                    : seats.findByIdIn(allocation.assignedTypeOfSeat().keySet()).stream()
+                            .filter(seat -> seat.getStatus() != SeatStatus.AVAILABLE)
+                            .map(Seat::getId).sorted().toList();
+            throw new BusinessException(ErrorCode.SEAT_TAKEN, error.getMessage(), taken);
         }
     }
 
-    /** seatId → ticketTypeId; 1..10 ghế, không trùng. TreeMap giữ thứ tự id để thứ tự khóa ổn định. */
-    private static Map<UUID, UUID> requestedSeats(ReserveRequest request) {
+    private record RequestedAllocation(Map<UUID, UUID> assignedTypeOfSeat, Map<UUID, Integer> gaQtyByType) {
+    }
+
+    /** Phân tách yêu cầu giữ ghế ASSIGNED (seatIds) và GA (gaQuantity); tổng 1..10 vé. */
+    private static RequestedAllocation requestedAllocation(ReserveRequest request) {
         Map<UUID, UUID> typeOfSeat = new TreeMap<>();
+        Map<UUID, Integer> gaQtyByType = new TreeMap<>();
         int count = 0;
         for (ReserveItem item : request.items()) {
-            for (UUID seatId : item.seatIds()) {
-                count++;
-                if (typeOfSeat.put(seatId, item.ticketTypeId()) != null) {
-                    throw new BusinessException(ErrorCode.VALIDATION_ERROR, "A seat is selected twice");
+            List<UUID> ids = item.seatIds() == null ? List.of() : item.seatIds();
+            int gaQty = item.gaQuantity() == null ? 0 : item.gaQuantity();
+            if (!ids.isEmpty() && gaQty > 0) {
+                throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+                        "An item cannot specify both seatIds and gaQuantity");
+            }
+            if (ids.isEmpty() && gaQty <= 0) {
+                throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+                        "An item must specify either seatIds or gaQuantity > 0");
+            }
+            if (!ids.isEmpty()) {
+                for (UUID seatId : ids) {
+                    count++;
+                    if (typeOfSeat.put(seatId, item.ticketTypeId()) != null) {
+                        throw new BusinessException(ErrorCode.VALIDATION_ERROR, "A seat is selected twice");
+                    }
+                }
+            } else {
+                count += gaQty;
+                if (gaQtyByType.put(item.ticketTypeId(), gaQty) != null) {
+                    throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Duplicate GA ticket type in request");
                 }
             }
         }
@@ -166,17 +214,28 @@ public class ReservationServiceImpl implements ReservationService {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR,
                     "An order must hold 1.." + SeatLabels.MAX_SEATS_PER_ORDER + " seats");
         }
-        return typeOfSeat;
+        return new RequestedAllocation(typeOfSeat, gaQtyByType);
     }
 
-    /** Cùng orderId: cùng sự kiện và cùng bộ ghế thì trả reservation cũ (kể cả đã hết hạn), khác thì 409. */
-    private Optional<ReservationResponse> findExisting(UUID orderId, UUID eventId, Set<UUID> seatIds) {
+    /** Cùng orderId: kiểm tra khớp sự kiện, ghế ASSIGNED và số lượng GA. */
+    private Optional<ReservationResponse> findExisting(UUID orderId, UUID eventId, RequestedAllocation allocation) {
         return reservations.findByOrderId(orderId).map(reservation -> {
             List<ReservationSeat> held = reservationSeats.findByReservationIdOrderBySeatLabelAsc(reservation.getId());
-            Set<UUID> heldIds = held.stream().map(rs -> rs.getSeat().getId()).collect(Collectors.toSet());
             boolean sameEvent = reservation.getItems().stream()
                     .allMatch(item -> eventId.equals(item.getTicketType().getEventId()));
-            if (!sameEvent || !heldIds.equals(new HashSet<>(seatIds))) {
+            Map<UUID, Integer> heldGaQty = new TreeMap<>();
+            Set<UUID> heldAssignedIds = new HashSet<>();
+            for (ReservationSeat rs : held) {
+                TicketType t = rs.getSeat().getTicketType();
+                if (t.getSeatingMode() == SeatingMode.GA) {
+                    heldGaQty.merge(t.getId(), 1, Integer::sum);
+                } else {
+                    heldAssignedIds.add(rs.getSeat().getId());
+                }
+            }
+            if (!sameEvent
+                    || !heldAssignedIds.equals(new HashSet<>(allocation.assignedTypeOfSeat().keySet()))
+                    || !heldGaQty.equals(allocation.gaQtyByType())) {
                 throw new BusinessException(ErrorCode.RESERVATION_PAYLOAD_MISMATCH,
                         "A different reservation already exists for this order");
             }
@@ -184,9 +243,26 @@ public class ReservationServiceImpl implements ReservationService {
         });
     }
 
-    private ReservationResponse createReservation(ReserveRequest request, Map<UUID, UUID> typeOfSeat,
-                                                  Map<UUID, String> labels, Instant now, Instant expiresAt,
+    private ReservationResponse createReservation(ReserveRequest request, RequestedAllocation allocation,
+                                                  Map<UUID, String> assignedLabels, Instant now, Instant expiresAt,
                                                   Instant eventStartTime) {
+        Map<UUID, UUID> allTypeOfSeat = new TreeMap<>(allocation.assignedTypeOfSeat());
+        Map<UUID, String> allLabels = new HashMap<>(assignedLabels);
+
+        // Cấp slot GA atomic bằng FOR UPDATE SKIP LOCKED
+        for (Map.Entry<UUID, Integer> gaEntry : allocation.gaQtyByType().entrySet()) {
+            UUID typeId = gaEntry.getKey();
+            int needed = gaEntry.getValue();
+            List<Seat> picked = seats.findAvailableForGaUpdate(typeId.toString(), needed);
+            if (picked.size() < needed) {
+                throw new BusinessException(ErrorCode.SEAT_TAKEN, "Not enough standing tickets available");
+            }
+            for (Seat s : picked) {
+                allTypeOfSeat.put(s.getId(), typeId);
+                allLabels.put(s.getId(), s.getLabel());
+            }
+        }
+
         Reservation reservation = new Reservation();
         reservation.setEventStartTime(eventStartTime);
         reservation.setOrderId(request.orderId());
@@ -195,13 +271,12 @@ public class ReservationServiceImpl implements ReservationService {
         reservation.setExpiresAt(expiresAt);
         reservations.saveAndFlush(reservation);
 
-        int held = seats.holdSeats(typeOfSeat.keySet(), reservation.getId(), now);
-        if (held != typeOfSeat.size()) {
-            // Ném lỗi để rollback cả reservation lẫn các ghế vừa giữ; caller đọc lại ghế bị lấy.
+        int held = seats.holdSeats(allTypeOfSeat.keySet(), reservation.getId(), now);
+        if (held != allTypeOfSeat.size()) {
             throw new BusinessException(ErrorCode.SEAT_TAKEN, "Some seats were just taken");
         }
 
-        Map<UUID, Long> quantityByType = typeOfSeat.values().stream()
+        Map<UUID, Long> quantityByType = allTypeOfSeat.values().stream()
                 .collect(Collectors.groupingBy(Function.identity(), TreeMap::new, Collectors.counting()));
         Map<UUID, TicketType> typeById = types.findAllById(quantityByType.keySet()).stream()
                 .collect(Collectors.toMap(TicketType::getId, Function.identity()));
@@ -215,11 +290,11 @@ public class ReservationServiceImpl implements ReservationService {
             reservation.getItems().add(item);
         }
         List<ReservationSeat> links = new ArrayList<>();
-        for (UUID seatId : typeOfSeat.keySet()) {
+        for (UUID seatId : allTypeOfSeat.keySet()) {
             ReservationSeat link = new ReservationSeat();
             link.setReservation(reservation);
             link.setSeat(seats.getReferenceById(seatId));
-            link.setSeatLabel(labels.get(seatId));
+            link.setSeatLabel(allLabels.get(seatId));
             links.add(link);
         }
         reservations.saveAndFlush(reservation);
@@ -333,7 +408,7 @@ public class ReservationServiceImpl implements ReservationService {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("ticketId", ticket.getId());
             entry.put("ticketTypeId", holder.ticketTypeId());
-            entry.put("ticketTypeName", rs.getSeat().getTicketType().getName().name());
+            entry.put("ticketTypeName", rs.getSeat().getTicketType().getName());
             entry.put("seatId", rs.getSeat().getId());
             entry.put("seatLabel", rs.getSeatLabel());
             entry.put("holderName", ticket.getHolderName());

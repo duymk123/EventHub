@@ -43,7 +43,7 @@ public record OrderPaidEvent(
      * @param lineTotal Thành tiền dòng, Analytics kiểm tra bằng unitPrice nhân quantity.
      */
     public record Item(
-            @NotNull UUID ticketTypeId, @NotNull @Pattern(regexp = "VIP|PREMIUM|STANDARD") String ticketTypeName,
+            @NotNull UUID ticketTypeId, @NotBlank @Size(max = 100) String ticketTypeName,
             @Positive int quantity,
             @NotNull @DecimalMin("0") @Digits(integer = 12, fraction = 2) BigDecimal unitPrice,
             @NotNull @DecimalMin("0") @Digits(integer = 12, fraction = 2) BigDecimal lineTotal) {}

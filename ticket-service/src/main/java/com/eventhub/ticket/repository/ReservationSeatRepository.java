@@ -21,4 +21,14 @@ public interface ReservationSeatRepository extends JpaRepository<ReservationSeat
     @Query("select count(rs) > 0 from ReservationSeat rs where rs.seat.ticketType.id = :typeId "
             + "and rs.seat.rowIndex >= :fromRow")
     boolean existsHistoryFromRow(@Param("typeId") UUID typeId, @Param("fromRow") int fromRow);
+
+    @Query("select distinct rs.seat.blockId from ReservationSeat rs where rs.seat.ticketType.eventId = :eventId")
+    List<String> findLockedBlockIdsByEventId(@Param("eventId") UUID eventId);
+
+    @Query("select count(rs) > 0 from ReservationSeat rs where rs.seat.ticketType.id = :typeId "
+            + "and rs.seat.blockId = :blockId")
+    boolean existsHistoryForBlock(@Param("typeId") UUID typeId, @Param("blockId") String blockId);
+
+    @Query("select count(rs) > 0 from ReservationSeat rs where rs.seat.ticketType.id = :typeId")
+    boolean existsHistoryForTicketType(@Param("typeId") UUID typeId);
 }

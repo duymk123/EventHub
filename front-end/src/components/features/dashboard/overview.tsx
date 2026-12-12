@@ -22,6 +22,7 @@ import {
 } from "@/hooks/use-platform-analytics";
 import { DailyReport } from "./daily-report";
 import { money, dateLabel } from "@/lib/utils";
+import type { EventStatus } from "@/types";
 import { useNow } from "@/hooks/use-now";
 import { PageTitle, DataBoundary, Status, EventLifecycleStatus, Pagination } from "../shared";
 import { Input } from "@/components/ui/input";
@@ -331,7 +332,7 @@ function Dashboard({
                       <td>{dateLabel(e.startTime, true)}</td>
                       <td>{rowsById.get(e.id)?.validTicketsLifetime ?? 0}</td>
                       <td>
-                        <EventLifecycleStatus event={e} now={now} />
+                        <EventLifecycleStatus event={{ status: e.status as EventStatus, startTime: e.startTime, endTime: e.startTime }} now={now} />
                       </td>
                       <td>
                         <Link

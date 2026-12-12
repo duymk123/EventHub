@@ -95,6 +95,78 @@ export interface TicketTypeDto {
   heldSeats: number;
   soldSeats: number;
   status: "ACTIVE" | "INACTIVE";
+  color?: string;
+  seatingMode?: "ASSIGNED" | "GA";
+  sortOrder?: number;
+}
+export interface VenueElementDto {
+  id: string;
+  type: "stage" | "decor" | "grid" | "curved_grid" | "table" | "standing";
+  x: number;
+  y: number;
+  rotation?: number;
+  label?: string;
+  width?: number;
+  height?: number;
+  shape?: "rect" | "curved" | "round" | "circle" | "triangle" | "polygon";
+  decorKind?: "field" | "aisle" | "foh" | "bar" | "label";
+  ticketTypeId?: string;
+  codePrefix?: string;
+  rows?: number;
+  seatsPerRow?: number;
+  aisleAfter?: number[];
+  stagger?: boolean;
+  innerRadius?: number;
+  arcAngle?: number;
+  rowSpacing?: number;
+  seats?: number;
+  radius?: number;
+  capacity?: number;
+  points?: { x: number; y: number }[];
+}
+export interface VenueLayoutJsonDto {
+  schemaVersion: number;
+  elements: VenueElementDto[];
+}
+export type VenuePresetTypeDto =
+  | "CONCERT_STAGE"
+  | "THEATER_HALL"
+  | "BANQUET_HALL"
+  | "STADIUM"
+  | "AMPHITHEATER"
+  | "BLANK";
+export interface VenueLayoutDto {
+  eventId: string;
+  presetType: VenuePresetTypeDto;
+  canvasWidth: number;
+  canvasHeight: number;
+  layout: VenueLayoutJsonDto;
+  version: number;
+  ticketTypes: TicketTypeDto[];
+  lockedBlockIds: string[];
+}
+export interface SaveVenueLayoutDto {
+  presetType: VenuePresetTypeDto;
+  canvasWidth: number;
+  canvasHeight: number;
+  layout: VenueLayoutJsonDto;
+  expectedVersion?: number | null;
+}
+export interface VenueSeatInfoDto {
+  seatId: string;
+  seatLabel: string;
+  status: "AVAILABLE" | "HELD" | "SOLD";
+}
+export interface VenueTicketTypeSeatStateDto {
+  seatingMode: "ASSIGNED" | "GA";
+  totalQuota: number;
+  availableCount: number;
+  blocks: Record<string, Record<string, VenueSeatInfoDto>>;
+}
+export interface VenueSeatsDto {
+  eventId: string;
+  byTicketType: Record<string, VenueTicketTypeSeatStateDto>;
+  generatedAt: string;
 }
 export interface SeatDto {
   id: string;
@@ -187,7 +259,7 @@ export interface CreateOrderDto {
   items: {
     ticketTypeId: string;
     quantity: number;
-    holders: { seatId: string; holderName: string; holderEmail?: string; holderPhone?: string }[];
+    holders: { seatId: string | null; holderName: string; holderEmail?: string; holderPhone?: string }[];
   }[];
 }
 export interface PaymentDto {

@@ -23,6 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { VenueEditor } from "../venue/editor/venue-editor";
 import {
   useAction,
   useCategories,
@@ -273,6 +274,9 @@ function draftTier(name: TierName): TicketType {
       available: 0,
       taken: {},
       active: true,
+      color: name === "VIP" ? "#f59e0b" : name === "PREMIUM" ? "#a855f7" : "#3b82f6",
+      seatingMode: "ASSIGNED",
+      sortOrder: name === "VIP" ? 1 : name === "PREMIUM" ? 2 : 3,
     },
     {},
   );
@@ -372,8 +376,15 @@ function EditorForm({
     );
   }
 
-  /** Lưu hạng vé: chưa có thì tạo cả ba (POST /ticket-types), đã có thì PUT từng hạng thay đổi. */
+  /** Lưu hạng vé: bỏ qua nếu sự kiện đang dùng Venue Editor; ngược lại tạo/cập nhật 3 hạng legacy. */
   async function saveTiers(eventId: string) {
+    try {
+      await ticketApi.getVenueLayout(eventId);
+      // Sự kiện đã có Venue Layout: hạng vé và ghế được quản lý trực tiếp trong VenueEditor bên dưới.
+      return;
+    } catch {
+      // 404 = chưa dùng Venue Layout, tiếp tục lưu theo form 3 hạng legacy nếu cần.
+    }
     const fresh = types.filter((t) => t.id.startsWith("new-"));
     if (fresh.length) {
       const created = await ticketApi.createTypes(
@@ -657,6 +668,16 @@ function EditorForm({
           </Button>
         </div>
       </form>
+      {existing?.id && (
+        <section className="mt-6">
+          <VenueEditor
+            eventId={existing.id}
+            onSaved={() => {
+              void refresh(["organizer-event"], ["ticket-types"], ["seat-map"]);
+            }}
+          />
+        </section>
+      )}
     </>
   );
 }

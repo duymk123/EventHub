@@ -90,13 +90,34 @@ export function toTicketType(dto: TicketTypeDto, seatMap?: SeatMapDto): TicketTy
     seatIds: seatMap ? seatIds : undefined,
     held: dto.heldSeats,
     sold: dto.soldSeats,
+    color: dto.color ?? defaultTierColor(dto.name),
+    seatingMode: dto.seatingMode ?? "ASSIGNED",
+    sortOrder: dto.sortOrder ?? (TIER_ORDER[dto.name] ?? 99),
   };
 }
 
-const TIER_ORDER = { VIP: 0, PREMIUM: 1, STANDARD: 2 } as const;
+const TIER_ORDER: Record<string, number> = { VIP: 0, PREMIUM: 1, STANDARD: 2 };
+
+function defaultTierColor(name: string): string {
+  switch (name.toUpperCase()) {
+    case "VIP":
+      return "#f59e0b";
+    case "PREMIUM":
+      return "#a855f7";
+    case "STANDARD":
+      return "#3b82f6";
+    default:
+      return "#6366f1";
+  }
+}
 
 export function withTicketTypes(event: Event, types: TicketType[]): Event {
-  return { ...event, ticketTypes: [...types].sort((a, b) => TIER_ORDER[a.name] - TIER_ORDER[b.name]) };
+  return {
+    ...event,
+    ticketTypes: [...types].sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
+    ),
+  };
 }
 
 export function toOrder(dto: OrderDto): Order {

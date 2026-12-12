@@ -1,7 +1,9 @@
 export type Role = "CUSTOMER" | "ORGANIZER" | "ADMIN";
 export type EventStatus =
   "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED" | "PUBLISHED" | "CLOSED";
-export type TierName = "VIP" | "PREMIUM" | "STANDARD";
+export type LegacyTierName = "VIP" | "PREMIUM" | "STANDARD";
+export type TierName = string;
+export type SeatingMode = "ASSIGNED" | "GA";
 export type TicketStatus =
   "ISSUED" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED";
 export type OrderStatus =
@@ -37,6 +39,12 @@ export interface TicketType {
   /** Số ghế đang được giữ và đã bán (từ Ticket Service). */
   held?: number;
   sold?: number;
+  /** Màu hiển thị trên bản đồ Venue. */
+  color: string;
+  /** Kiểu bán vé: ASSIGNED (chọn ghế) hoặc GA (vé đứng / khu vực chung). */
+  seatingMode: SeatingMode;
+  /** Thứ tự hiển thị. */
+  sortOrder: number;
 }
 export interface Event {
   id: string;

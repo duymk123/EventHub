@@ -493,7 +493,7 @@ function TierBreakdown({
         <div key={t.ticketTypeName}>
           <div>
             <span>
-              <i style={{ background: TIER_COLOR[t.ticketTypeName] }} />
+              <i style={{ background: (TIER_COLOR as Record<string, string>)[t.ticketTypeName] ?? "var(--viz-series-1)" }} />
               {t.ticketTypeName}
             </span>
             <b>
@@ -505,7 +505,7 @@ function TierBreakdown({
             <span
               style={{
                 width: `${(t.ticketsSold / total) * 100}%`,
-                background: TIER_COLOR[t.ticketTypeName],
+                background: (TIER_COLOR as Record<string, string>)[t.ticketTypeName] ?? "var(--viz-series-1)",
               }}
             />
           </div>

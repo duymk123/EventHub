@@ -31,7 +31,7 @@ spring:
             - id: ticket-service
               uri: ${TICKET_SERVICE_URI:http://localhost:8083}
               predicates:
-                - Path=/api/v1/events/{eventId}/ticket-types,/api/v1/ticket-types,/api/v1/ticket-types/{id},/api/v1/ticket-types/{id}/seats,/api/v1/tickets/me,/api/v1/tickets/{id}/qr,/api/v1/gate/check-in,/api/v1/gate/check-out,/api/v1/gate/check-in/face,/api/v1/gate/check-out/face,/api/v1/gate/check-in/face/select,/api/v1/gate/check-out/face/select
+                - Path=/api/v1/events/{eventId}/ticket-types,/api/v1/events/{eventId}/venue-layout,/api/v1/events/{eventId}/venue-seats,/api/v1/ticket-types,/api/v1/ticket-types/{id},/api/v1/ticket-types/{id}/seats,/api/v1/tickets/me,/api/v1/tickets/{id}/qr,/api/v1/gate/check-in,/api/v1/gate/check-out,/api/v1/gate/check-in/face,/api/v1/gate/check-out/face,/api/v1/gate/check-in/face/select,/api/v1/gate/check-out/face/select
 
             # Khách tự đăng ký/xóa khuôn mặt để check-in không cần QR (docs/plans/face-service.md).
             - id: face-service

@@ -1,6 +1,6 @@
 package com.eventhub.ticket.entity;
 
-import com.eventhub.ticket.common.TicketTypeName;
+import com.eventhub.ticket.common.SeatingMode;
 import com.eventhub.ticket.common.TicketTypeStatus;
 
 import jakarta.persistence.Column;
@@ -32,8 +32,8 @@ public class TicketType {
     private UUID id;
     @JdbcTypeCode(SqlTypes.CHAR) @Column(name = "event_id", nullable = false, length = 36)
     private UUID eventId;
-    @Enumerated(EnumType.STRING) @JdbcTypeCode(SqlTypes.VARCHAR) @Column(nullable = false, length = 100)
-    private TicketTypeName name;
+    @Column(nullable = false, length = 100)
+    private String name;
     @Column(nullable = false, precision = 14, scale = 2)
     private BigDecimal price;
     /** C12: số hàng ghế organizer nhập; 0 = zone chưa mở bán (C08). */
@@ -49,6 +49,12 @@ public class TicketType {
     private int totalQuota;
     @Enumerated(EnumType.STRING) @JdbcTypeCode(SqlTypes.VARCHAR) @Column(nullable = false, length = 20)
     private TicketTypeStatus status = TicketTypeStatus.ACTIVE;
+    @Column(nullable = false, length = 16)
+    private String color = "#6366f1";
+    @Enumerated(EnumType.STRING) @JdbcTypeCode(SqlTypes.VARCHAR) @Column(name = "seating_mode", nullable = false, length = 16)
+    private SeatingMode seatingMode = SeatingMode.ASSIGNED;
+    @Column(name = "sort_order", nullable = false)
+    private int sortOrder = 0;
     @CreationTimestamp @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 }

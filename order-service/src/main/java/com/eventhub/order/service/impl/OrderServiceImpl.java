@@ -90,8 +90,14 @@ public class OrderServiceImpl implements OrderService {
         UUID orderId = UUID.randomUUID();
         TicketClient.Reservation reservation = ticketClient.reserve(orderId, request.eventId(),
                 request.items().stream()
-                        .map(item -> new TicketClient.ReserveItem(item.ticketTypeId(),
-                                item.holders().stream().map(CreateOrderRequest.HolderInput::seatId).toList()))
+                        .map(item -> {
+                            boolean isGa = item.holders().stream().allMatch(h -> h.seatId() == null);
+                            return isGa
+                                    ? new TicketClient.ReserveItem(item.ticketTypeId(), List.of(), item.quantity())
+                                    : new TicketClient.ReserveItem(item.ticketTypeId(),
+                                            item.holders().stream().map(CreateOrderRequest.HolderInput::seatId).toList(),
+                                            null);
+                        })
                         .toList(),
                 clock.instant().plus(paymentTtl));
         try {
@@ -155,12 +161,23 @@ public class OrderServiceImpl implements OrderService {
                 .sorted(java.util.Comparator.comparing(CreateOrderRequest.OrderItemInput::ticketTypeId))
                 .forEach(item -> {
                     canonical.append('|').append(item.ticketTypeId()).append(':').append(item.quantity());
-                    item.holders().stream()
-                            .sorted(java.util.Comparator.comparing(CreateOrderRequest.HolderInput::seatId))
-                            .forEach(holder -> canonical.append(';').append(holder.seatId())
+                    boolean isGa = item.holders().stream().allMatch(h -> h.seatId() == null);
+                    if (isGa) {
+                        for (int i = 0; i < item.holders().size(); i++) {
+                            CreateOrderRequest.HolderInput holder = item.holders().get(i);
+                            canonical.append(";GA:").append(i)
                                     .append(',').append(holder.holderName().trim())
                                     .append(',').append(Objects.toString(blankToNull(holder.holderEmail()), ""))
-                                    .append(',').append(Objects.toString(blankToNull(holder.holderPhone()), "")));
+                                    .append(',').append(Objects.toString(blankToNull(holder.holderPhone()), ""));
+                        }
+                    } else {
+                        item.holders().stream()
+                                .sorted(java.util.Comparator.comparing(CreateOrderRequest.HolderInput::seatId))
+                                .forEach(holder -> canonical.append(';').append(holder.seatId())
+                                        .append(',').append(holder.holderName().trim())
+                                        .append(',').append(Objects.toString(blankToNull(holder.holderEmail()), ""))
+                                        .append(',').append(Objects.toString(blankToNull(holder.holderPhone()), "")));
+                    }
                 });
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
@@ -222,6 +239,7 @@ public class OrderServiceImpl implements OrderService {
     private static void validateSeats(CreateOrderRequest request) {
         Set<UUID> typeIds = new HashSet<>();
         Set<UUID> seatIds = new HashSet<>();
+        int totalTickets = 0;
         for (CreateOrderRequest.OrderItemInput item : request.items()) {
             if (!typeIds.add(item.ticketTypeId())) {
                 throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Each ticket type may appear only once");
@@ -230,13 +248,19 @@ public class OrderServiceImpl implements OrderService {
                 throw new BusinessException(ErrorCode.VALIDATION_ERROR,
                         "Each ticket requires exactly one holder (holders.size must equal quantity)");
             }
+            long nullSeatCount = item.holders().stream().filter(h -> h.seatId() == null).count();
+            if (nullSeatCount > 0 && nullSeatCount < item.holders().size()) {
+                throw new BusinessException(ErrorCode.VALIDATION_ERROR,
+                        "Cannot mix GA (null seatId) and assigned seats within the same ticket type");
+            }
             for (CreateOrderRequest.HolderInput holder : item.holders()) {
-                if (!seatIds.add(holder.seatId())) {
+                totalTickets++;
+                if (holder.seatId() != null && !seatIds.add(holder.seatId())) {
                     throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Each seat may appear only once");
                 }
             }
         }
-        if (seatIds.size() > MAX_SEATS_PER_ORDER) {
+        if (totalTickets > MAX_SEATS_PER_ORDER) {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR,
                     "An order may contain at most " + MAX_SEATS_PER_ORDER + " seats");
         }
@@ -275,14 +299,28 @@ public class OrderServiceImpl implements OrderService {
             item.setQuantity(input.quantity());
             item.setUnitPrice(line.unitPrice());
             item.setLineTotal(lineTotal);
-            for (CreateOrderRequest.HolderInput holderInput : input.holders()) {
-                String label = labels.get(holderInput.seatId());
-                if (label == null) {
-                    throw new IllegalStateException("Reservation does not contain the requested seat");
+            boolean isGa = input.holders().stream().allMatch(h -> h.seatId() == null);
+            if (isGa && line.seats().size() != input.holders().size()) {
+                throw new IllegalStateException("Reservation GA seats do not match requested quantity");
+            }
+            for (int i = 0; i < input.holders().size(); i++) {
+                CreateOrderRequest.HolderInput holderInput = input.holders().get(i);
+                UUID assignedSeatId;
+                String label;
+                if (isGa) {
+                    TicketClient.ReservedSeat gaSeat = line.seats().get(i);
+                    assignedSeatId = gaSeat.seatId();
+                    label = gaSeat.seatLabel();
+                } else {
+                    assignedSeatId = holderInput.seatId();
+                    label = labels.get(assignedSeatId);
+                    if (label == null) {
+                        throw new IllegalStateException("Reservation does not contain the requested seat");
+                    }
                 }
                 OrderHolder holder = new OrderHolder();
                 holder.setOrderItem(item);
-                holder.setSeatId(holderInput.seatId());
+                holder.setSeatId(assignedSeatId);
                 holder.setSeatLabel(label);
                 holder.setHolderName(holderInput.holderName().trim());
                 holder.setHolderEmail(blankToNull(holderInput.holderEmail()));
