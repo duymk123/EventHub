@@ -1,0 +1,156 @@
+name: eventhub
+
+# Chỉ chạy hạ tầng (Kafka, Kafka UI, Keycloak, Mailpit); các service backend và frontend chạy local bằng IntelliJ/npm.
+# Từ thư mục gốc repo:
+#   docker compose -f docker-compose.local.yml up -d
+# Dừng: docker compose -f docker-compose.local.yml down (giữ dữ liệu), thêm -v để xóa sạch.
+#
+# Cấu hình lấy từ docker-compose.yml; tên project, container và volume trùng nhau nên hai file dùng chung
+# dữ liệu Kafka và Keycloak. Không chạy hai file cùng lúc (trùng cổng).
+#
+# Địa chỉ trên máy, khớp giá trị mặc định trong application.yml của các service:
+#   Kafka         localhost:29092   (SPRING_KAFKA_BOOTSTRAP_SERVERS)
+#   Kafka UI      http://localhost:8089
+#   Keycloak      http://localhost:8180   (admin console: admin / admin_dev_password)
+#   Keycloak DB   localhost:5433    (db/user keycloak, mật khẩu keycloak_dev_password)
+#   Mailpit SMTP  localhost:1025    (MAIL_HOST/MAIL_PORT của auth-service, notification-service)
+#   Mailpit UI    http://localhost:8025
+#
+# MySQL của các service không nằm ở đây: dùng MySQL cài trên máy như khi chạy local.
+
+services:
+  kafka:
+    image: apache/kafka:3.8.1
+    hostname: kafka
+    ports:
+      - "127.0.0.1:29092:29092"
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+      start_period: 20s
+    restart: "no"
+    networks:
+      - eventhub
+
+  # Kafka tắt tự tạo topic, nên phải có bước này: tạo 7 topic nghiệp vụ + 2 DLQ rồi thoát; chạy lại an toàn.
+  # Thiếu nó thì notification/analytics dừng với lỗi "Topic(s) [...] is/are not present".
+  kafka-init:
+    image: apache/kafka:3.8.1
+    entrypoint: ["/bin/bash", "/scripts/init-topics.sh"]
+    volumes:
+      - ./infrastructure/kafka/init-topics.sh:/scripts/init-topics.sh:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - eventhub
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    ports:
+      - "127.0.0.1:8089:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: eventhub-local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    restart: "no"
+    networks:
+      - eventhub
+
+  # Bắt mọi email (của Notification, Auth và Keycloak) để xem ở http://localhost:8025, không gửi ra ngoài.
+  mailpit:
+    image: axllent/mailpit:v1.20.5
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    restart: "no"
+    networks:
+      - eventhub
+
+  keycloak-db:
+    image: postgres:17-alpine
+    container_name: eventhub-keycloak-db
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: keycloak_dev_password
+    volumes:
+      - keycloak_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: "no"
+    networks:
+      - eventhub
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    container_name: eventhub-keycloak
+    # --import-realm nạp realm eventhub (user demo, client, role); realm đã tồn tại thì bỏ qua.
+    command: start-dev --import-realm
+    volumes:
+      - ./infrastructure/keycloak/eventhub-realm.json:/opt/keycloak/data/import/eventhub-realm.json:ro
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin_dev_password
+      KC_DB: postgres
+      KC_DB_URL_HOST: keycloak-db
+      KC_DB_URL_DATABASE: keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak_dev_password
+      # Issuer cố định http://localhost:8180, khớp KEYCLOAK_ISSUER mặc định của các service chạy local.
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8180:8080"
+    healthcheck:
+      # Image Keycloak không có curl; dùng /dev/tcp của bash.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    restart: "no"
+    networks:
+      - eventhub
+
+networks:
+  eventhub:
+    driver: bridge
+
+volumes:
+  kafka_data:
+  keycloak_db_data:
