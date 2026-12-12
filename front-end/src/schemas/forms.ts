@@ -26,6 +26,7 @@ export type LoginForm = z.infer<typeof loginSchema>;
 export const eventSchema = z
   .object({
     title: z.string().trim().min(5, "Tên sự kiện cần ít nhất 5 ký tự").max(255),
+    venue: z.string().trim().min(3, "Địa điểm cần ít nhất 3 ký tự").max(255),
     description: z
       .string()
       .trim()

@@ -195,7 +195,7 @@ function Summary({
       )}
       <p>
         <MapPin size={15} />
-        {VENUE}
+        {event?.venue || VENUE}
       </p>
       <div className="summary-lines">
         {lines.map((l) => (

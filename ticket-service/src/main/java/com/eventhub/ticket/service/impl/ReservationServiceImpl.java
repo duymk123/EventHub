@@ -424,8 +424,7 @@ public class ReservationServiceImpl implements ReservationService {
         fields.put("customerEmail", customerEmail);
         fields.put("eventTitle", event.title());
         fields.put("eventStartTime", event.startTime());
-        // C03: Notification điền text địa điểm chung từ cấu hình.
-        fields.put("venue", null);
+        fields.put("venue", event.venue());
         fields.put("ownerUserId", ownerUserId);
         fields.put("tickets", ticketPayload);
         outbox.append("ticket.issued", reservation.getOrderId(), event.id(), now, fields);

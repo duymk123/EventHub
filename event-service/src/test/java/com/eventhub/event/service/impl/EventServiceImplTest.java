@@ -96,10 +96,11 @@ class EventServiceImplTest {
         assertThat(event.getStatus()).isEqualTo(EventStatus.REJECTED);
         assertThat(event.getReviewReason()).isEqualTo("Thiếu địa điểm");
 
-        service.update(owner, event.getId(), new EventRequest("Show 2", null, event.getCategory().getId(),
-                NOW.plusSeconds(100_000), NOW.plusSeconds(110_000)));
+        service.update(owner, event.getId(), new EventRequest("Show 2", null, "Sân vận động Mỹ Đình",
+                event.getCategory().getId(), NOW.plusSeconds(100_000), NOW.plusSeconds(110_000)));
         assertThat(event.getStatus()).isEqualTo(EventStatus.DRAFT);
         assertThat(event.getReviewReason()).isNull();
+        assertThat(event.getVenue()).isEqualTo("Sân vận động Mỹ Đình");
     }
 
     @Test
@@ -135,10 +136,10 @@ class EventServiceImplTest {
     @Test
     void invalidTimesAndDateRangeRejected() {
         UUID categoryId = event.getCategory().getId();
-        assertCode(() -> service.create(owner, new EventRequest("x", null, categoryId, NOW.minusSeconds(1),
-                NOW.plusSeconds(10))), ErrorCode.VALIDATION_ERROR);
-        assertCode(() -> service.create(owner, new EventRequest("x", null, categoryId, NOW.plusSeconds(20),
-                NOW.plusSeconds(10))), ErrorCode.VALIDATION_ERROR);
+        assertCode(() -> service.create(owner, new EventRequest("x", null, "141 Đường Chiến Thắng, Hà Nội",
+                categoryId, NOW.minusSeconds(1), NOW.plusSeconds(10))), ErrorCode.VALIDATION_ERROR);
+        assertCode(() -> service.create(owner, new EventRequest("x", null, "141 Đường Chiến Thắng, Hà Nội",
+                categoryId, NOW.plusSeconds(20), NOW.plusSeconds(10))), ErrorCode.VALIDATION_ERROR);
         assertCode(() -> service.searchPublic(null, null, LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 1),
                 org.springframework.data.domain.Pageable.unpaged()), ErrorCode.INVALID_DATE_RANGE);
     }

@@ -53,7 +53,7 @@ class SecurityConfigTest {
     private static final UUID ORGANIZER_ID = UUID.fromString("11111111-1111-4111-8111-111111111111");
     private static final UUID EVENT_ID = UUID.fromString("22222222-2222-4222-8222-222222222222");
     private static final String EVENT_JSON = """
-            {"title":"Show","categoryId":"33333333-3333-4333-8333-333333333333",
+            {"title":"Show","venue":"141 Đường Chiến Thắng, Hà Nội","categoryId":"33333333-3333-4333-8333-333333333333",
              "startTime":"2099-01-01T10:00:00Z","endTime":"2099-01-01T12:00:00Z"}""";
 
     @Autowired

@@ -56,6 +56,7 @@ export interface Event {
   subtitle: string;
   category: string;
   categoryId: string;
+  venue: string;
   startTime: string;
   endTime: string;
   image: string;

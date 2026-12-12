@@ -13,6 +13,7 @@ import java.util.UUID;
 public record EventRequest(
         @NotBlank @Size(max = 255) String title,
         @Size(max = 20000) String description,
+        @NotBlank @Size(max = 255) String venue,
         @NotNull UUID categoryId,
         @NotNull Instant startTime,
         @NotNull Instant endTime
