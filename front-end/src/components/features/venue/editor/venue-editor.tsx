@@ -1,13 +1,14 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import { Download, Eye, Pencil, Redo2, Save, Undo2, Upload } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, CircleHelp, Download, Eye, LayoutTemplate, Pencil, Redo2, Save, Undo2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { ticketApi } from "@/lib/api/endpoints";
 import { toTicketType } from "@/lib/api/adapters";
 import { ApiError } from "@/lib/api/errors";
 import { buildPreset } from "@/lib/venue/presets";
 import { blockCapacity, totalLayoutSeats } from "@/lib/venue/seat-generator";
-import { isSellableElement, type ExportedVenuePackage, type SuggestedTicketType, type VenueElement, type VenuePresetType } from "@/lib/venue/types";
+import { findUnlinkedBlock, isDraftTypeId, persistVenueDraft, takePendingVenueDraft, type VenueDraft } from "@/lib/venue/persist";
+import type { ExportedVenuePackage, SuggestedTicketType, VenueElement, VenuePresetType } from "@/lib/venue/types";
 import type { TicketType } from "@/types";
 import { VenueCanvas } from "../venue-canvas";
 import { PresetPicker } from "./preset-picker";
@@ -15,8 +16,18 @@ import { TicketTypePanel } from "./ticket-type-panel";
 import { BlockToolbar } from "./block-toolbar";
 import { BlockInspector } from "./block-inspector";
 import { JsonIoModal } from "./json-io-modal";
+import { VenueGuide } from "./venue-guide";
 
 const MAX_HISTORY = 30;
+const GUIDE_SEEN_KEY = "eh_venue_guide_seen";
+
+function guideNotSeenYet(): boolean {
+  try {
+    return typeof window !== "undefined" && !window.localStorage.getItem(GUIDE_SEEN_KEY);
+  } catch {
+    return false;
+  }
+}
 
 function makeDraftTicketType(s: SuggestedTicketType): TicketType {
   return {
@@ -35,32 +46,81 @@ function makeDraftTicketType(s: SuggestedTicketType): TicketType {
   };
 }
 
+/**
+ * Trình thiết kế sơ đồ chỗ ngồi.
+ * - Có `eventId`: đọc/lưu sơ đồ trực tiếp với server (nút "Lưu sơ đồ").
+ * - Không có `eventId` (sự kiện chưa tạo): sơ đồ chỉ nằm ở client, mọi thay đổi báo qua `onDraftChange`
+ *   để form tạo sự kiện lưu cùng lúc khi bấm "Lưu bản nháp".
+ */
 export function VenueEditor({
   eventId,
+  initialDraft,
+  onDraftChange,
+  onDirtyChange,
   onSaved,
+  onDone,
 }: {
-  eventId: string;
+  eventId?: string;
+  initialDraft?: VenueDraft | null;
+  onDraftChange?: (draft: VenueDraft) => void;
+  onDirtyChange?: (dirty: boolean) => void;
   onSaved?: () => void;
+  onDone?: () => void;
 }) {
-  const [loading, setLoading] = useState(true);
+  const draftMode = !eventId;
+  const [loading, setLoading] = useState(!draftMode);
   const [saving, setSaving] = useState(false);
-  const [presetType, setPresetType] = useState<VenuePresetType>("CONCERT_STAGE");
-  const [canvasWidth, setCanvasWidth] = useState(1000);
-  const [canvasHeight, setCanvasHeight] = useState(640);
-  const [elements, setElements] = useState<VenueElement[]>([]);
+  const [presetType, setPresetType] = useState<VenuePresetType>(initialDraft?.presetType ?? "BLANK");
+  const [canvasWidth, setCanvasWidth] = useState(initialDraft?.canvasWidth ?? 1000);
+  const [canvasHeight, setCanvasHeight] = useState(initialDraft?.canvasHeight ?? 640);
+  const [elements, setElements] = useState<VenueElement[]>(initialDraft?.elements ?? []);
   const [savedElements, setSavedElements] = useState<VenueElement[]>([]);
   const [version, setVersion] = useState<number | null>(null);
-  const [ticketTypes, setTicketTypes] = useState<TicketType[]>([]);
+  const [ticketTypes, setTicketTypes] = useState<TicketType[]>(initialDraft?.ticketTypes ?? []);
   const [lockedBlockIds, setLockedBlockIds] = useState<Set<string>>(new Set());
 
   const [selectedElId, setSelectedElId] = useState<string | null>(null);
   const [highlightedTypeId, setHighlightedTypeId] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState(false);
   const [jsonModal, setJsonModal] = useState<"export" | "import" | null>(null);
+  const [guideOpen, setGuideOpen] = useState(guideNotSeenYet);
   const [history, setHistory] = useState<VenueElement[][]>([]);
   const [future, setFuture] = useState<VenueElement[][]>([]);
 
+  // Callback của cha đổi danh tính mỗi lần render: giữ trong ref để effect không chạy vòng lặp.
+  const draftCb = useRef(onDraftChange);
+  const dirtyCb = useRef(onDirtyChange);
   useEffect(() => {
+    draftCb.current = onDraftChange;
+    dirtyCb.current = onDirtyChange;
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(GUIDE_SEEN_KEY, "1");
+    } catch {
+      // localStorage không dùng được: lần sau vẫn tự mở hướng dẫn.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (draftMode) draftCb.current?.({ presetType, canvasWidth, canvasHeight, elements, ticketTypes });
+  }, [draftMode, presetType, canvasWidth, canvasHeight, elements, ticketTypes]);
+
+  const dirty = useMemo(
+    () =>
+      !draftMode &&
+      !loading &&
+      (JSON.stringify(elements) !== JSON.stringify(savedElements) ||
+        ticketTypes.some((t) => isDraftTypeId(t.id) && elements.some((e) => e.ticketTypeId === t.id))),
+    [draftMode, loading, elements, savedElements, ticketTypes],
+  );
+  useEffect(() => {
+    dirtyCb.current?.(dirty);
+  }, [dirty]);
+
+  useEffect(() => {
+    if (!eventId) return;
     let active = true;
     ticketApi
       .getVenueLayout(eventId)
@@ -78,12 +138,23 @@ export function VenueEditor({
       .catch(async (err) => {
         if (!active) return;
         if (err instanceof ApiError && err.status === 404) {
-          const types = await ticketApi.typesOf(eventId).catch(() => []);
+          const types = (await ticketApi.typesOf(eventId).catch(() => [])).map((d) => toTicketType(d));
           if (!active) return;
-          setTicketTypes(types.map((d) => toTicketType(d)));
+          // Sơ đồ thiết kế lúc tạo sự kiện nhưng chưa lưu được: khôi phục để organizer bấm Lưu lại.
+          const pending = takePendingVenueDraft(eventId);
           setVersion(null);
-          setElements([]);
           setSavedElements([]);
+          if (pending) {
+            setPresetType(pending.presetType);
+            setCanvasWidth(pending.canvasWidth);
+            setCanvasHeight(pending.canvasHeight);
+            setTicketTypes([...types, ...pending.ticketTypes.filter((t) => isDraftTypeId(t.id))]);
+            setElements(pending.elements);
+            toast.info("Đã khôi phục sơ đồ chỗ ngồi chưa lưu. Bấm “Lưu sơ đồ” để lưu lại.");
+          } else {
+            setTicketTypes(types);
+            setElements([]);
+          }
         } else {
           toast.error("Không tải được cấu hình sơ đồ sự kiện.");
         }
@@ -195,7 +266,7 @@ export function VenueEditor({
       bp.canvasHeight,
       bp.suggestedTicketTypes,
       bp.elements,
-      `Đã nạp mẫu "${bp.label}". Bạn có thể click từng khu để chỉnh số hàng/ghế rồi bấm Lưu sơ đồ.`,
+      `Đã nạp mẫu "${bp.label}". Bấm vào từng khu để chỉnh số hàng/ghế.`,
     );
   }
 
@@ -210,7 +281,7 @@ export function VenueEditor({
       pkg.canvasHeight,
       pkg.ticketTypes,
       pkg.elements,
-      `Đã import ${pkg.elements.length} phần tử. Bấm Lưu sơ đồ để đồng bộ ghế.`,
+      `Đã import ${pkg.elements.length} phần tử.`,
     );
   }
 
@@ -266,93 +337,32 @@ export function VenueEditor({
     setSelectedElId(null);
   }
 
-  /** Lưu toàn bộ sơ đồ: đồng bộ hạng vé nháp (nếu có) trước khi gọi PUT /venue-layout. */
+  /**
+   * Sự kiện đã có: lưu toàn bộ sơ đồ lên server (tạo hạng vé nháp trước khi PUT /venue-layout).
+   * Sự kiện chưa tạo: sơ đồ đã được giữ ở form cha, chỉ kiểm tra rồi đóng popup.
+   */
   async function handleSave() {
-    // Kiểm tra mọi block bán vé đều đã gắn hạng vé
-    const unlinked = elements.find((el) => isSellableElement(el) && !el.ticketTypeId);
+    const unlinked = findUnlinkedBlock(elements);
     if (unlinked) {
-      toast.error(`Block "${unlinked.label || unlinked.id}" chưa được gắn vào hạng vé nào.`);
+      toast.error(`Khu "${unlinked.label || unlinked.id}" chưa được gắn vào hạng vé nào. Chọn hạng vé ở bảng bên phải.`);
+      setPreviewMode(false);
       setSelectedElId(unlinked.id);
+      return;
+    }
+
+    if (!eventId) {
+      if (elements.length > 0) toast.success("Đã giữ sơ đồ. Sơ đồ sẽ được lưu cùng sự kiện khi bạn bấm “Lưu bản nháp”.");
+      onDone?.();
       return;
     }
 
     setSaving(true);
     try {
-      // 1. Lấy danh sách hạng vé thật mới nhất từ server
-      const serverDtos = await ticketApi.typesOf(eventId).catch(() => []);
-      const serverTypes = serverDtos.map((d) => toTicketType(d));
-      const serverByName = new Map(serverTypes.map((t) => [t.name.trim().toLowerCase(), t]));
-
-      // 2. Chỉ tạo các hạng vé draft đang thực sự được sử dụng bởi block trên canvas
-      const usedTypeIds = new Set(elements.map((e) => e.ticketTypeId).filter(Boolean) as string[]);
-      const draftToRealId = new Map<string, string>();
-      const toCreate: { draftId: string; type: TicketType; finalName: string }[] = [];
-
-      for (const t of ticketTypes) {
-        if (!t.id.startsWith("draft-") || !usedTypeIds.has(t.id)) continue;
-        const match = serverByName.get(t.name.trim().toLowerCase());
-        if (match && match.seatingMode === t.seatingMode) {
-          draftToRealId.set(t.id, match.id);
-        } else {
-          const finalName = match ? `${t.name} (${t.seatingMode === "GA" ? "GA" : "Ghế"})` : t.name;
-          toCreate.push({ draftId: t.id, type: t, finalName });
-        }
-      }
-
-      if (toCreate.length > 0) {
-        const createdDtos = await ticketApi.createTypes(
-          eventId,
-          toCreate.map((item, idx) => ({
-            name: item.finalName,
-            price: item.type.price,
-            rowCount: 0,
-            seatsPerRow: 0,
-            color: item.type.color,
-            seatingMode: item.type.seatingMode,
-            sortOrder: serverTypes.length + idx + 1,
-          })),
-        );
-        const createdTypes = createdDtos.map((d) => toTicketType(d));
-        for (const item of toCreate) {
-          const found = createdTypes.find(
-            (ct) => ct.name.trim().toLowerCase() === item.finalName.trim().toLowerCase(),
-          );
-          if (found) draftToRealId.set(item.draftId, found.id);
-        }
-      }
-
-      // 3. Ánh xạ draft ID → UUID thật trên elements
-      const finalElements: VenueElement[] = elements.map((el) => {
-        if (el.ticketTypeId && draftToRealId.has(el.ticketTypeId)) {
-          return { ...el, ticketTypeId: draftToRealId.get(el.ticketTypeId) };
-        }
-        return el;
-      });
-
-      // 4. Lưu Venue Layout & đồng bộ ghế
-      const saved = await ticketApi.saveVenueLayout(eventId, {
-        presetType,
-        canvasWidth,
-        canvasHeight,
-        layout: { schemaVersion: 1, elements: finalElements },
-        expectedVersion: version,
-      });
-
-      // 5. Tự động xóa các hạng vé thừa có quota = 0 (không được block nào dùng & chưa có lịch sử)
-      const finalUsedIds = new Set(saved.layout.elements.map((e) => e.ticketTypeId).filter(Boolean) as string[]);
-      const keptTypes: TicketType[] = [];
-      for (const dto of saved.ticketTypes) {
-        const mapped = toTicketType(dto);
-        if (mapped.quota === 0 && !finalUsedIds.has(mapped.id)) {
-          try {
-            await ticketApi.deleteType(mapped.id);
-            continue;
-          } catch {
-            // Nếu hạng vé có lịch sử đặt vé không xóa được thì giữ lại
-          }
-        }
-        keptTypes.push(mapped);
-      }
+      const { layout: saved, ticketTypes: keptTypes } = await persistVenueDraft(
+        eventId,
+        { presetType, canvasWidth, canvasHeight, elements, ticketTypes },
+        version,
+      );
 
       setVersion(saved.version);
       setElements(saved.layout.elements);
@@ -374,63 +384,54 @@ export function VenueEditor({
 
   if (loading) {
     return (
-      <div className="panel p-8 text-center text-sm text-[#5f5f6e]">
-        Đang tải Trình thiết kế sơ đồ địa điểm...
+      <div className="grid h-full place-items-center p-8 text-center text-sm text-[#5f5f6e]">
+        Đang tải sơ đồ chỗ ngồi...
       </div>
     );
   }
 
   const selectedEl = elements.find((e) => e.id === selectedElId);
+  const toolBtn =
+    "inline-flex items-center gap-1.5 rounded-lg border border-[#e5e5ec] bg-white px-2.5 py-1.5 text-xs font-medium text-[#16161d] transition-transform hover:bg-[#f1f1f5] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40";
 
   return (
-    <div className="panel flex flex-col gap-3">
-      {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e5ec] pb-3">
+    <div className="flex flex-col gap-3 p-4 lg:h-full lg:min-h-0">
+      {/* Thanh công cụ */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e5ec] pb-3 pr-8">
         <div>
-          <h2 className="text-base font-bold text-[#16161d]">Trình thiết kế sơ đồ địa điểm (Venue Editor)</h2>
+          <h2 className="text-base font-bold text-[#16161d]">Thiết kế sơ đồ chỗ ngồi</h2>
           <p className="text-xs text-[#5f5f6e]">
             Tổng sức chứa: <strong className="font-mono text-[#7c3aed]">{totalSeats.toLocaleString("vi-VN")}</strong> chỗ ·{" "}
-            {elements.length} phần tử · Bấm vào từng khu trên bản đồ để tùy chỉnh số hàng/ghế
+            {elements.length} phần tử
+            {draftMode && " · Sơ đồ được lưu cùng sự kiện khi bạn bấm “Lưu bản nháp”"}
+            {dirty && <span className="ml-1 font-semibold text-amber-700">· Có thay đổi chưa lưu</span>}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            disabled={history.length === 0}
-            onClick={undo}
-            className="rounded-lg border border-[#e5e5ec] bg-white p-2 text-[#5f5f6e] hover:bg-[#f1f1f5] hover:text-[#16161d] disabled:opacity-40"
-            title="Hoàn tác"
-          >
-            <Undo2 className="h-4 w-4" />
+          <button type="button" onClick={() => setGuideOpen(true)} className={toolBtn}>
+            <CircleHelp className="h-3.5 w-3.5 text-[#7c3aed]" /> Hướng dẫn
           </button>
-          <button
-            type="button"
-            disabled={future.length === 0}
-            onClick={redo}
-            className="rounded-lg border border-[#e5e5ec] bg-white p-2 text-[#5f5f6e] hover:bg-[#f1f1f5] hover:text-[#16161d] disabled:opacity-40"
-            title="Làm lại"
-          >
-            <Redo2 className="h-4 w-4" />
+          <button type="button" disabled={history.length === 0} onClick={undo} className={toolBtn} title="Hoàn tác">
+            <Undo2 className="h-3.5 w-3.5" />
           </button>
-          <button
-            type="button"
-            onClick={() => setJsonModal("export")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e5ec] bg-white px-2.5 py-1.5 text-xs font-medium text-[#16161d] hover:bg-[#f1f1f5]"
-          >
+          <button type="button" disabled={future.length === 0} onClick={redo} className={toolBtn} title="Làm lại">
+            <Redo2 className="h-3.5 w-3.5" />
+          </button>
+          <button type="button" onClick={() => setJsonModal("export")} className={toolBtn}>
             <Download className="h-3.5 w-3.5" /> Export JSON
           </button>
           <button
             type="button"
             disabled={hasAnyLockedBlock}
             onClick={() => setJsonModal("import")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#7c3aed]/30 bg-[#7c3aed]/10 px-2.5 py-1.5 text-xs font-medium text-[#7c3aed] hover:bg-[#7c3aed]/15 disabled:cursor-not-allowed disabled:opacity-40"
+            className={toolBtn}
           >
             <Upload className="h-3.5 w-3.5" /> Import JSON
           </button>
           <button
             type="button"
             onClick={() => setPreviewMode((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-transform active:scale-95 ${
               previewMode
                 ? "border-emerald-600 bg-emerald-50 text-emerald-700"
                 : "border-[#e5e5ec] bg-white text-[#16161d] hover:bg-[#f1f1f5]"
@@ -443,16 +444,24 @@ export function VenueEditor({
             type="button"
             disabled={saving}
             onClick={handleSave}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#7c3aed] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#6d28d9] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#7c3aed] px-3.5 py-1.5 text-xs font-semibold text-white transition-transform hover:bg-[#6d28d9] active:scale-95 disabled:opacity-50"
           >
-            <Save className="h-3.5 w-3.5" /> {saving ? "Đang lưu..." : "Lưu sơ đồ"}
+            {draftMode ? <Check className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
+            {saving ? "Đang lưu..." : draftMode ? "Xong" : "Lưu sơ đồ"}
           </button>
         </div>
       </div>
 
-      {/* Main 2-column Workspace */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[310px_1fr]">
-        <aside className="flex max-h-[600px] flex-col gap-3 overflow-y-auto pr-1">
+      {!previewMode && (
+        <p className="-mt-1 text-[11px] text-[#5f5f6e]">
+          <strong className="text-[#16161d]">Mẹo:</strong> bấm vào một khu để chỉnh số hàng/ghế và hạng vé · kéo khu để di
+          chuyển · kéo ô vuông trắng ở góc để đổi kích thước
+        </p>
+      )}
+
+      {/* Khu làm việc 2 cột */}
+      <div className="grid grid-cols-1 gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[310px_1fr]">
+        <aside className="flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
           <PresetPicker activePreset={presetType} disabled={hasAnyLockedBlock || saving} onSelectPreset={applyPreset} />
           <TicketTypePanel
             ticketTypes={ticketTypesWithLiveQuota}
@@ -477,9 +486,9 @@ export function VenueEditor({
               toast.success(`Đã thêm hạng vé "${input.name}".`);
             }}
             onUpdate={async (id, patch) => {
-              if (id.startsWith("draft-")) {
+              if (isDraftTypeId(id)) {
                 setTicketTypes((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
-                toast.success("Đã cập nhật giá hạng vé nháp.");
+                toast.success("Đã cập nhật hạng vé.");
                 return;
               }
               const updated = await ticketApi.updateType(id, patch);
@@ -488,10 +497,10 @@ export function VenueEditor({
             }}
             onDelete={async (id) => {
               if (elements.some((e) => e.ticketTypeId === id)) {
-                toast.error("Đang có block trên canvas sử dụng hạng vé này. Hãy xóa hoặc đổi hạng vé của block trước.");
+                toast.error("Đang có khu trên bản đồ dùng hạng vé này. Hãy xóa khu hoặc đổi hạng vé của khu trước.");
                 return;
               }
-              if (id.startsWith("draft-")) {
+              if (isDraftTypeId(id)) {
                 setTicketTypes((prev) => prev.filter((t) => t.id !== id));
                 return;
               }
@@ -506,7 +515,7 @@ export function VenueEditor({
           />
         </aside>
 
-        <div className="relative h-[600px] min-w-0">
+        <div className="relative h-[420px] min-w-0 lg:h-full lg:min-h-[420px]">
           {!previewMode && <BlockToolbar onAdd={addBlock} />}
           <VenueCanvas
             canvasWidth={canvasWidth}
@@ -521,6 +530,25 @@ export function VenueEditor({
             onMoveElement={(id, x, y) => updateElement(id, { x, y })}
             onUpdateElement={updateElement}
           />
+          {elements.length === 0 && (
+            <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center p-6">
+              <div className="pointer-events-auto max-w-sm rounded-xl border border-[#7c3aed]/30 bg-white/95 p-5 text-center text-[#16161d] shadow-xl">
+                <LayoutTemplate className="mx-auto h-8 w-8 text-[#7c3aed]" />
+                <p className="mt-2 text-sm font-semibold">Sơ đồ đang trống</p>
+                <p className="mt-1 text-xs leading-relaxed text-[#5f5f6e]">
+                  Cách nhanh nhất: chọn một <strong>mẫu bố cục</strong> ở cột trái, hệ thống dựng sẵn các khu ghế và hạng vé.
+                  Hoặc bấm <strong>+ Thêm Block</strong> ở góc trái bản đồ để tự vẽ.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setGuideOpen(true)}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#7c3aed]/30 bg-[#7c3aed]/10 px-3 py-1.5 text-xs font-semibold text-[#7c3aed] transition-transform hover:bg-[#7c3aed]/15 active:scale-95"
+                >
+                  <CircleHelp className="h-3.5 w-3.5" /> Xem hướng dẫn từng bước
+                </button>
+              </div>
+            </div>
+          )}
           {!previewMode && selectedEl && (
             <BlockInspector
               element={selectedEl}
@@ -548,6 +576,7 @@ export function VenueEditor({
           onClose={() => setJsonModal(null)}
         />
       )}
+      <VenueGuide open={guideOpen} onOpenChange={setGuideOpen} />
     </div>
   );
 }

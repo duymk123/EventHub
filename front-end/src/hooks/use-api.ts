@@ -89,6 +89,22 @@ export function useTicketTypes(eventId: string | undefined) {
   });
 }
 
+/** Sơ đồ chỗ ngồi đã lưu của một sự kiện; `null` khi sự kiện chưa có sơ đồ (server trả 404). */
+export function useVenueLayout(eventId: string | undefined) {
+  return useQuery({
+    queryKey: ["venue-layout", eventId],
+    queryFn: async () => {
+      try {
+        return await ticketApi.getVenueLayout(eventId!);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+    enabled: Boolean(eventId),
+  });
+}
+
 /**
  * Sự kiện công khai kèm hạng vé và (tùy chọn) sơ đồ ghế từng khu. Sơ đồ ghế tự làm mới mỗi 4 giây (C12) để thấy
  * ghế người khác vừa giữ.

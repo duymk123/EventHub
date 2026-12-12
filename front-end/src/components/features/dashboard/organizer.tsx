@@ -23,7 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { VenueEditor } from "../venue/editor/venue-editor";
+import { VenueEditorDialog, VenueSetupCard } from "../venue/editor/venue-setup";
 import {
   useAction,
   useCategories,
@@ -31,6 +31,7 @@ import {
   useOrganizerEvent,
   useOrganizerEvents,
   useRefresh,
+  useVenueLayout,
 } from "@/hooks/use-api";
 import { usePlatformAnalytics } from "@/hooks/use-platform-analytics";
 import { useNow } from "@/hooks/use-now";
@@ -38,6 +39,13 @@ import { eventApi, ticketApi } from "@/lib/api/endpoints";
 import { eventSchema, type EventForm } from "@/schemas/forms";
 import { money, dateLabel, timeLabel } from "@/lib/utils";
 import { MAX_ROWS, MAX_SEATS_PER_ROW, rowLabel, withTaken } from "@/lib/seats";
+import { toTicketType } from "@/lib/api/adapters";
+import {
+  findUnlinkedBlock,
+  persistVenueDraft,
+  stashPendingVenueDraft,
+  type VenueDraft,
+} from "@/lib/venue/persist";
 import {
   PageTitle,
   DataBoundary,
@@ -339,6 +347,18 @@ function EditorForm({
       (name) => original.find((t) => t.name === name) ?? draftTier(name),
     ),
   );
+  // Sơ đồ chỗ ngồi: sự kiện mới giữ bản thiết kế ở client và lưu cùng sự kiện; sự kiện đã có đọc sơ đồ đã lưu.
+  const [venueOpen, setVenueOpen] = useState(false);
+  const [venueDraft, setVenueDraft] = useState<VenueDraft | null>(null);
+  const venueLayout = useVenueLayout(existing?.id);
+  const venueElements = existing
+    ? venueLayout.data?.layout.elements ?? []
+    : venueDraft?.elements ?? [];
+  const venueTypes = existing
+    ? (venueLayout.data?.ticketTypes ?? []).map((d) => toTicketType(d))
+    : venueDraft?.ticketTypes ?? [];
+  const hasVenueLayout = venueElements.length > 0;
+  const venueLoading = Boolean(existing) && venueLayout.isLoading;
   const form = useForm<EventForm>({
     resolver: zodResolver(eventSchema),
     defaultValues: existing
@@ -421,8 +441,17 @@ function EditorForm({
     }
   }
 
-  const submit = form.handleSubmit((v) =>
-    run(
+  const submit = form.handleSubmit((v) => {
+    const draft = !existing && venueDraft && venueDraft.elements.length > 0 ? venueDraft : null;
+    const unlinked = draft ? findUnlinkedBlock(draft.elements) : undefined;
+    if (unlinked) {
+      toast.error(
+        `Khu "${unlinked.label || unlinked.id}" trong sơ đồ chỗ ngồi chưa được gắn hạng vé. Mở sơ đồ để chọn hạng vé.`,
+      );
+      setVenueOpen(true);
+      return;
+    }
+    return run(
       async () => {
         const body = {
           title: v.title.trim(),
@@ -434,6 +463,21 @@ function EditorForm({
         const saved = existing
           ? await eventApi.update(existing.id, body)
           : await eventApi.create(body);
+        if (draft) {
+          try {
+            await persistVenueDraft(saved.id, draft, null);
+          } catch (error) {
+            // Sự kiện đã tạo nhưng sơ đồ lỗi: giữ sơ đồ trong phiên để trang sửa khôi phục và lưu lại.
+            stashPendingVenueDraft(saved.id, draft);
+            void refresh(["events"], ["ticket-types", saved.id]);
+            router.replace(`/organizer/events/${saved.id}/edit`);
+            const reason = error instanceof Error ? error.message : "lỗi không xác định";
+            throw new Error(
+              `Đã lưu sự kiện nhưng chưa lưu được sơ đồ chỗ ngồi (${reason}). Sơ đồ được giữ lại: mở sơ đồ và bấm Lưu sơ đồ.`,
+            );
+          }
+          return saved;
+        }
         try {
           await saveTiers(saved.id);
         } catch (error) {
@@ -445,12 +489,12 @@ function EditorForm({
         return saved;
       },
       () => {
-        void refresh(["events"], ["ticket-types"]);
+        void refresh(["events"], ["ticket-types"], ["venue-layout"]);
         toast.success("Đã lưu bản nháp sự kiện");
         router.push("/organizer/events");
       },
-    ),
-  );
+    );
+  });
 
   return (
     <>
@@ -563,99 +607,113 @@ function EditorForm({
               <Info size={17} />
               <p>
                 Mọi sự kiện diễn ra tại 141 Đường Chiến Thắng, Hà Nội; ảnh bìa
-                chọn theo danh mục. Mỗi hạng vé là một khu ngồi: nhập số hàng và
-                số ghế mỗi hàng, hệ thống tự đánh số ghế (A-01, A-02…). Khu có 0
-                hàng là chưa mở bán; khi mở bán cần ít nhất một khu đang hoạt
-                động có ghế.
+                chọn theo danh mục. Bấm “Thiết lập sơ đồ chỗ ngồi” để vẽ các khu
+                ghế và gắn hạng vé ngay khi tạo sự kiện, không cần lưu nháp
+                trước. Nếu không cần sơ đồ, dùng phần cấu hình nhanh 3 khu ghế.
               </p>
             </div>
           </section>
           <section className="panel">
-            <h2 className="text-lg font-semibold mb-2">Cấu hình hạng vé</h2>
-            <p className="muted text-xs mb-5">
-              Giá VND · Ghế đã từng được giữ/bán thì không bớt hàng được
-            </p>
-            {types.map((t, i) => (
-              <div className="tier-editor" key={t.id}>
-                <div className="flex justify-between items-center mb-4">
-                  <strong>{t.name}</strong>
-                  <label className="check-line">
-                    <input
-                      type="checkbox"
-                      checked={t.active}
-                      onChange={(e) =>
-                        setTypes((ts) =>
-                          ts.map((x, index) =>
-                            index === i
-                              ? { ...x, active: e.target.checked }
-                              : x,
-                          ),
-                        )
-                      }
-                    />
-                    Mở bán
-                  </label>
-                </div>
-                <div className="form-grid">
-                  <div>
-                    <label className="field-label" htmlFor={`tier-price-${i}`}>
-                      Giá vé
-                    </label>
-                    <Input
-                      id={`tier-price-${i}`}
-                      type="number"
-                      min="0"
-                      step="1000"
-                      value={t.price}
-                      onChange={(e) => updateTier(i, "price", e.target.value)}
-                    />
-                  </div>
-                  <div className="tier-layout-inputs">
-                    <div>
-                      <label className="field-label" htmlFor={`tier-rows-${i}`}>
-                        Số hàng
-                      </label>
-                      <Input
-                        id={`tier-rows-${i}`}
-                        type="number"
-                        min="0"
-                        max={MAX_ROWS}
-                        step="1"
-                        value={t.rowCount}
-                        onChange={(e) =>
-                          updateTier(i, "rowCount", e.target.value)
-                        }
-                      />
-                    </div>
-                    <div>
-                      <label
-                        className="field-label"
-                        htmlFor={`tier-seats-${i}`}
-                      >
-                        Ghế mỗi hàng
-                      </label>
-                      <Input
-                        id={`tier-seats-${i}`}
-                        type="number"
-                        min="0"
-                        max={MAX_SEATS_PER_ROW}
-                        step="1"
-                        value={t.seatsPerRow}
-                        onChange={(e) =>
-                          updateTier(i, "seatsPerRow", e.target.value)
-                        }
-                      />
-                    </div>
-                  </div>
-                </div>
-                <p className="text-xs muted mt-3">
-                  {money(t.price)} / vé · {t.rowCount * t.seatsPerRow} ghế
-                  {t.rowCount > 0 && t.seatsPerRow > 0
-                    ? ` (hàng A–${rowLabel(t.rowCount)}, ghế 1–${t.seatsPerRow})`
-                    : " · chưa mở bán khu này"}
+            <h2 className="text-lg font-semibold mb-4">Chỗ ngồi & hạng vé</h2>
+            <VenueSetupCard
+              elements={venueElements}
+              ticketTypes={venueTypes}
+              loading={venueLoading}
+              isNewEvent={!existing}
+              onOpen={() => setVenueOpen(true)}
+            />
+            {!hasVenueLayout && !venueLoading && (
+              <>
+                <h3 className="text-sm font-semibold mb-1">
+                  Hoặc cấu hình nhanh 3 khu ghế
+                </h3>
+                <p className="muted text-xs mb-5">
+                  Không dùng khi đã thiết kế sơ đồ · Giá VND · Ghế đã từng được
+                  giữ/bán thì không bớt hàng được
                 </p>
-              </div>
-            ))}
+                {types.map((t, i) => (
+                  <div className="tier-editor" key={t.id}>
+                    <div className="flex justify-between items-center mb-4">
+                      <strong>{t.name}</strong>
+                      <label className="check-line">
+                        <input
+                          type="checkbox"
+                          checked={t.active}
+                          onChange={(e) =>
+                            setTypes((ts) =>
+                              ts.map((x, index) =>
+                                index === i
+                                  ? { ...x, active: e.target.checked }
+                                  : x,
+                              ),
+                            )
+                          }
+                        />
+                        Mở bán
+                      </label>
+                    </div>
+                    <div className="form-grid">
+                      <div>
+                        <label className="field-label" htmlFor={`tier-price-${i}`}>
+                          Giá vé
+                        </label>
+                        <Input
+                          id={`tier-price-${i}`}
+                          type="number"
+                          min="0"
+                          step="1000"
+                          value={t.price}
+                          onChange={(e) => updateTier(i, "price", e.target.value)}
+                        />
+                      </div>
+                      <div className="tier-layout-inputs">
+                        <div>
+                          <label className="field-label" htmlFor={`tier-rows-${i}`}>
+                            Số hàng
+                          </label>
+                          <Input
+                            id={`tier-rows-${i}`}
+                            type="number"
+                            min="0"
+                            max={MAX_ROWS}
+                            step="1"
+                            value={t.rowCount}
+                            onChange={(e) =>
+                              updateTier(i, "rowCount", e.target.value)
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label
+                            className="field-label"
+                            htmlFor={`tier-seats-${i}`}
+                          >
+                            Ghế mỗi hàng
+                          </label>
+                          <Input
+                            id={`tier-seats-${i}`}
+                            type="number"
+                            min="0"
+                            max={MAX_SEATS_PER_ROW}
+                            step="1"
+                            value={t.seatsPerRow}
+                            onChange={(e) =>
+                              updateTier(i, "seatsPerRow", e.target.value)
+                            }
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    <p className="text-xs muted mt-3">
+                      {money(t.price)} / vé · {t.rowCount * t.seatsPerRow} ghế
+                      {t.rowCount > 0 && t.seatsPerRow > 0
+                        ? ` (hàng A–${rowLabel(t.rowCount)}, ghế 1–${t.seatsPerRow})`
+                        : " · chưa mở bán khu này"}
+                    </p>
+                  </div>
+                ))}
+              </>
+            )}
           </section>
         </div>
         <div className="form-actions">
@@ -668,16 +726,21 @@ function EditorForm({
           </Button>
         </div>
       </form>
-      {existing?.id && (
-        <section className="mt-6">
-          <VenueEditor
-            eventId={existing.id}
-            onSaved={() => {
-              void refresh(["organizer-event"], ["ticket-types"], ["seat-map"]);
-            }}
-          />
-        </section>
-      )}
+      <VenueEditorDialog
+        open={venueOpen}
+        onOpenChange={setVenueOpen}
+        eventId={existing?.id}
+        draft={venueDraft}
+        onDraftChange={setVenueDraft}
+        onSaved={() => {
+          void refresh(
+            ["organizer-event"],
+            ["ticket-types"],
+            ["seat-map"],
+            ["venue-layout", existing?.id],
+          );
+        }}
+      />
     </>
   );
 }
