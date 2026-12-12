@@ -23,3 +23,6 @@ Thumbs.db
 # Ghi chu trang thai ca nhan, khong commit
 auth-service/AUTH-STATUS.md
 event-service/EVENT-STATUS.md
+
+BC_32_V3.docx
+docker-compose.infra-my.yml
