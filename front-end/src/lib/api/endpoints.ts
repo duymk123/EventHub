@@ -136,9 +136,16 @@ export const ticketApi = {
 // ---------------------------------------------------------------- Face (khách tự đăng ký khuôn mặt)
 export const faceApi = {
   mine: () => api<FaceProfileDto>("/faces/me"),
-  enroll: (images: Blob[], consentVersion: string) => {
+  enroll: (
+    images: Blob[],
+    consentVersion: string,
+    livenessImage?: Blob,
+    enrollmentSource: "CAMERA" | "UPLOAD" = "CAMERA",
+  ) => {
     const form = new FormData();
     images.forEach((image, i) => form.append("images", image, `face-${i + 1}.jpg`));
+    if (livenessImage) form.append("livenessImage", livenessImage, "face-live.jpg");
+    form.append("enrollmentSource", enrollmentSource);
     form.append("consent", "true");
     form.append("consentVersion", consentVersion);
     return api<{ enrolledAt: string; modelVersion: string }>("/faces/me", { method: "POST", body: form });

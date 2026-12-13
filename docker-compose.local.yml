@@ -195,9 +195,9 @@ services:
       # Khóa AES-256 mã hóa embedding (32 byte base64), chỉ cho dev, trùng docker-compose.yml.
       FACE_EMBEDDING_KEY: ${FACE_EMBEDDING_KEY:-vWZrRAZMXpSzwQnh+akwtBs9/bVzzzCPMNUeerfRJJ8=}
       FACE_CONSENT_VERSION: 2026-12-v1
-      FACE_MATCH_THRESHOLD: "0.45"
-      FACE_MATCH_MARGIN: "0.08"
-      FACE_LIVENESS_THRESHOLD: "0.90"
+      FACE_MATCH_THRESHOLD: "0.40"
+      FACE_MATCH_MARGIN: "0.06"
+      FACE_LIVENESS_THRESHOLD: "0.60"
     depends_on:
       face-db:
         condition: service_healthy

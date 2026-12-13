@@ -17,9 +17,9 @@ spring:
     enabled: ${SPRING_FLYWAY_ENABLED:true}
   servlet:
     multipart:
-      # Ảnh quét mặt ở cổng: JPEG cạnh dài 640 px thường dưới 200 KB.
-      max-file-size: 1MB
-      max-request-size: 2MB
+      # Ảnh quét mặt ở cổng: JPEG cạnh dài 1280 px thường 150–400 KB; face-service nhận tối đa 2 MB.
+      max-file-size: 2MB
+      max-request-size: 3MB
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
     producer:

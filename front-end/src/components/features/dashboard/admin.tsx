@@ -19,6 +19,7 @@ import {
   RotateCcw,
   Copy,
   Star,
+  Map,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,7 @@ import {
   useSession,
   useTemplates,
   useTicketTypes,
+  useVenueLayout,
 } from "@/hooks/use-api";
 import { adminUserApi, eventApi, notificationApi, orderApi } from "@/lib/api/endpoints";
 import { roleNames, VENUE } from "@/lib/labels";
@@ -54,6 +56,7 @@ import {
   ConfirmDialog,
 } from "../shared";
 import type { Event, EventStatus, Refund, User, Template, Role } from "@/types";
+import { VenueCanvas } from "@/components/features/venue/venue-canvas";
 import type { CategoryDto, ReconciliationDto, RefundStatusDto } from "@/types/api";
 
 export function EventReviews() {
@@ -259,6 +262,8 @@ function ReviewDetail({
   onDecide: (event: Event, approve: boolean) => void;
 }) {
   const types = useTicketTypes(event.id);
+  const venueLayout = useVenueLayout(event.id);
+  const [showSeatMap, setShowSeatMap] = useState(false);
   return (
     <>
       <Status value={event.status} />
@@ -315,6 +320,38 @@ function ReviewDetail({
           </tbody>
         </table>
       </div>
+      <section className="mt-4 rounded-xl border border-[#e5e5ec] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold">Sơ đồ ghế ngồi</h3>
+            <p className="muted mt-1 text-xs">Xem bố trí khu vực và ghế do ban tổ chức thiết kế.</p>
+          </div>
+          {venueLayout.data && (
+            <Button variant="secondary" size="sm" onClick={() => setShowSeatMap((shown) => !shown)}>
+              <Map size={15} />
+              {showSeatMap ? "Ẩn sơ đồ" : "Xem sơ đồ ghế"}
+            </Button>
+          )}
+        </div>
+        {venueLayout.isLoading && <p className="muted mt-3 text-sm">Đang tải sơ đồ ghế…</p>}
+        {venueLayout.isError && (
+          <p className="danger-note mt-3 text-sm">Không tải được sơ đồ ghế. Vui lòng thử mở lại chi tiết sự kiện.</p>
+        )}
+        {!venueLayout.isLoading && !venueLayout.isError && !venueLayout.data && (
+          <p className="muted mt-3 text-sm">Sự kiện chưa thiết lập sơ đồ ghế.</p>
+        )}
+        {showSeatMap && venueLayout.data && (
+          <div className="mt-3 h-[440px] overflow-hidden rounded-lg border border-[#e5e5ec]">
+            <VenueCanvas
+              canvasWidth={venueLayout.data.canvasWidth}
+              canvasHeight={venueLayout.data.canvasHeight}
+              elements={venueLayout.data.layout.elements}
+              ticketTypes={types.data ?? []}
+              mode="customer"
+            />
+          </div>
+        )}
+      </section>
       {event.reviewReason && (
         <p className="danger-note text-sm">Lý do: {event.reviewReason}</p>
       )}

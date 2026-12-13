@@ -18,15 +18,15 @@ const work = join(here, ".work");
 const faces = join(work, "faces");
 const API = (process.env.API ?? "http://localhost:8080") + "/api/v1";
 const SAMPLE = "https://raw.githubusercontent.com/deepinsight/insightface/master/python-package/insightface/data/images/t1.jpg";
-// Người trong ảnh nhóm (theo cỡ mặt giảm dần) dùng cho kịch bản. P2_gate có điểm liveness ~0,86 < ngưỡng 0,90.
+// Người trong ảnh nhóm (theo cỡ mặt giảm dần) dùng cho kịch bản. spoof.jpg (mặt dán lên nền phẳng) có liveness ~0,2.
 const PERSON = { A: "P1", B: "P4", C: "P5" };
-const SPOOF_LIKE = "P2_gate.jpg";
+const SPOOF_LIKE = "spoof.jpg";
 
 const docker = (args, opts = {}) =>
   execFileSync("docker", args, { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...opts }).trim();
 
 async function prepareImages() {
-  if (existsSync(join(faces, "blank.jpg"))) return;
+  if (existsSync(join(faces, "spoof.jpg"))) return;
   mkdirSync(work, { recursive: true });
   const sample = join(work, "t1.jpg");
   if (!existsSync(sample)) {

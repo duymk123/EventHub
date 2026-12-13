@@ -150,8 +150,13 @@ class Recognizer:
         self.input_name = self.session.get_inputs()[0].name
 
     def embed(self, aligned: np.ndarray) -> np.ndarray:
-        blob = cv2.dnn.blobFromImage(aligned, 1.0 / 127.5, (112, 112), (127.5, 127.5, 127.5), swapRB=True)
-        vector = self.session.run(None, {self.input_name: blob})[0][0].astype(np.float32)
+        """Cộng embedding của ảnh và ảnh lật ngang (flip test-time augmentation, cách InsightFace đánh giá model):
+        bớt nhạy với tư thế nghiêng và ánh sáng lệch một bên, tăng điểm cùng người mà không cần huấn luyện lại."""
+        # Chạy từng ảnh: model khai báo output batch 1, chạy batch 2 thì ONNX Runtime cảnh báo mỗi lần gọi.
+        vector = np.zeros(512, dtype=np.float32)
+        for face in (aligned, cv2.flip(aligned, 1)):
+            blob = cv2.dnn.blobFromImage(face, 1.0 / 127.5, (112, 112), (127.5, 127.5, 127.5), swapRB=True)
+            vector += self.session.run(None, {self.input_name: blob})[0][0].astype(np.float32)
         return vector / np.linalg.norm(vector)
 
 
@@ -206,14 +211,40 @@ class LivenessChecker:
 
 @dataclass
 class Analysis:
-    """Kết quả phân tích một ảnh. reason khác None nghĩa là ảnh không dùng được."""
+    """Kết quả phân tích một ảnh. reason khác None nghĩa là ảnh không dùng được.
+
+    detail chỉ để ghi log khi hiệu chỉnh (vì sao LOW_QUALITY: small/blurry/pose), không trả ra ngoài."""
     reason: str | None
     embedding: np.ndarray | None = None
     liveness: float | None = None
     quality: float | None = None
+    detail: str | None = None
+    face_size: float | None = None
+    sharpness: float | None = None
+
+
+def enhance(image: np.ndarray) -> np.ndarray:
+    """Cân bằng sáng cục bộ (CLAHE trên kênh L của Lab) cho ảnh tối hoặc ngược sáng."""
+    lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)
+    lab[:, :, 0] = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(lab[:, :, 0])
+    return cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
+
+
+def _brightness(image: np.ndarray, box: np.ndarray) -> float:
+    h, w = image.shape[:2]
+    x1, y1 = max(0, int(box[0])), max(0, int(box[1]))
+    x2, y2 = min(w, int(box[2])), min(h, int(box[3]))
+    if x2 <= x1 or y2 <= y1:
+        return 255.0
+    return float(cv2.cvtColor(image[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY).mean())
 
 
 class FaceEngine:
+    # Laplacian variance của mặt đã căn 112x112 dưới mức này là nhòe (rung tay, lấy nét sai).
+    MIN_SHARPNESS = 10.0
+    # Mặt tối hơn mức này (0–255) thì lấy embedding trên ảnh đã cân bằng sáng.
+    DARK_FACE = 70.0
+
     def __init__(self, model_dir: str, liveness_enabled: bool, min_face_size: int, liveness_threshold: float):
         self.detector = Detector(os.path.join(model_dir, "det_10g.onnx"))
         self.recognizer = Recognizer(os.path.join(model_dir, "w600k_r50.onnx"))
@@ -233,31 +264,47 @@ class FaceEngine:
             image = cv2.resize(image, (int(image.shape[1] * ratio), int(image.shape[0] * ratio)))
         return image
 
-    def analyze(self, data: bytes) -> Analysis:
+    def _faces(self, image: np.ndarray) -> list[Face]:
+        faces = sorted(self.detector.detect(image), key=lambda f: f.size, reverse=True)
+        # Mặt quá nhỏ ở hậu cảnh không tính.
+        return [f for f in faces if f.size >= self.min_face_size * 0.5]
+
+    def analyze(self, data: bytes, check_liveness: bool = True) -> Analysis:
         image = self.decode(data)
         if image is None:
             return Analysis("INVALID_IMAGE")
-        faces = sorted(self.detector.detect(image), key=lambda f: f.size, reverse=True)
-        # Mặt quá nhỏ ở hậu cảnh không tính; còn lại hai mặt gần cỡ nhau thì không biết ai đứng trước camera.
-        faces = [f for f in faces if f.size >= self.min_face_size * 0.5]
+        faces = self._faces(image)
+        enhanced = None
+        if not faces:
+            # Phòng tối hoặc đứng ngược sáng: SCRFD hay bỏ sót, thử lại trên ảnh đã cân bằng sáng.
+            enhanced = enhance(image)
+            faces = self._faces(enhanced)
         if not faces:
             return Analysis("NO_FACE")
         face = faces[0]
+        # Hai mặt gần cỡ nhau thì không biết ai đứng trước camera.
         if len(faces) > 1 and faces[1].size >= face.size * 0.7:
-            return Analysis("MULTIPLE_FACES")
+            return Analysis("MULTIPLE_FACES", face_size=face.size)
         if face.size < self.min_face_size:
-            return Analysis("LOW_QUALITY")
-        aligned = align(image, face.landmarks)
+            return Analysis("LOW_QUALITY", detail="small", face_size=face.size)
+        if not self._frontal(face.landmarks):
+            return Analysis("LOW_QUALITY", detail="pose", face_size=face.size)
+        source = image
+        if _brightness(image, face.box) < self.DARK_FACE:
+            source = enhanced if enhanced is not None else enhance(image)
+        aligned = align(source, face.landmarks)
         sharpness = float(cv2.Laplacian(cv2.cvtColor(aligned, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var())
-        if sharpness < 15 or not self._frontal(face.landmarks):
-            return Analysis("LOW_QUALITY")
+        if sharpness < self.MIN_SHARPNESS:
+            return Analysis("LOW_QUALITY", detail="blurry", face_size=face.size, sharpness=sharpness)
         liveness = None
-        if self.liveness is not None:
+        if self.liveness is not None and check_liveness:
+            # Liveness luôn chấm trên ảnh gốc: model học trên ảnh camera chưa qua xử lý.
             liveness = self.liveness.score(image, face.box)
             if liveness < self.liveness_threshold:
-                return Analysis("LIVENESS_FAILED", liveness=liveness)
+                return Analysis("LIVENESS_FAILED", liveness=liveness, face_size=face.size, sharpness=sharpness)
         quality = min(1.0, face.score * min(1.0, sharpness / 100))
-        return Analysis(None, self.recognizer.embed(aligned), liveness, quality)
+        return Analysis(None, self.recognizer.embed(aligned), liveness, quality,
+                        face_size=face.size, sharpness=sharpness)
 
     @staticmethod
     def _frontal(landmarks: np.ndarray) -> bool:

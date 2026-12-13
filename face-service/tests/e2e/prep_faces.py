@@ -2,7 +2,8 @@
 (có sẵn OpenCV và model phát hiện mặt): python -I prep_faces.py <thư mục có t1.jpg> <thư mục ra>.
 
 Mỗi người Pn trong ảnh nhóm cho 3 ảnh đăng ký (Pn_0..Pn_2: gốc, sáng hơn, xoay 4 độ) và 1 ảnh "ở cổng" (Pn_gate:
-khung rộng hơn, nền thật, xoay -3 độ, tối hơn). Thêm group.jpg (nhiều người) và blank.jpg (không có mặt)."""
+khung rộng hơn, nền thật, xoay -3 độ, tối hơn). Thêm group.jpg (nhiều người), blank.jpg (không có mặt) và spoof.jpg
+(mặt cắt sát dán lên nền xám phẳng, giống ảnh in giơ trước camera: liveness rất thấp)."""
 import os
 import sys
 
@@ -49,4 +50,8 @@ for i, face in enumerate(faces):
     gate = crop_face(group, face, margin=0.75, size=480)
     save(f"P{i}_gate.jpg", rotate(cv2.convertScaleAbs(gate, alpha=0.92, beta=-8), -3))
 save("group.jpg", group)
+spoof = np.full((480, 640, 3), 128, np.uint8)
+patch = crop_face(group, faces[2], margin=0.05, size=220)
+spoof[130:130 + patch.shape[0], 210:210 + patch.shape[1]] = patch
+save("spoof.jpg", spoof)
 save("blank.jpg", np.full((480, 640, 3), 200, np.uint8))

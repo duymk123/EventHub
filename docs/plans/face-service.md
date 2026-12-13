@@ -237,11 +237,14 @@ Gọi `s1`, `s2` là cosine similarity cao nhất và cao nhì giữa ảnh cổ
 matched  ⇔  liveness ≥ T_live  ∧  s1 ≥ T_match  ∧  (s1 − s2) ≥ T_margin
 ```
 
-| Tham số | Giá trị khởi đầu | Cấu hình |
+| Tham số | Giá trị hiện tại (trước: khởi đầu) | Cấu hình |
 |---|---|---|
-| `T_match` | 0.45 | `FACE_MATCH_THRESHOLD` |
-| `T_margin` | 0.08 | `FACE_MATCH_MARGIN` |
-| `T_live` | 0.90 | `FACE_LIVENESS_THRESHOLD` |
+| `T_match` | 0.40 (0.45) | `FACE_MATCH_THRESHOLD` |
+| `T_margin` | 0.06 (0.08) | `FACE_MATCH_MARGIN` |
+| `T_live` | 0.60 (0.90) | `FACE_LIVENESS_THRESHOLD` |
+| Cỡ mặt tối thiểu | 80 px (100 px) | `FACE_MIN_SIZE` |
+
+Hạ ngưỡng ngày 2026-12-13 vì camera thật quá khó: MiniFASNet chấm mặt thật trên ảnh mẫu chỉ 0,83–0,87 ở nhiều người (dưới 0,90), trong khi ảnh dán lên nền phẳng ~0,01; bản gốc Silent-Face-Anti-Spoofing coi là thật khi lớp "thật" có xác suất cao nhất, lỏng hơn 0,90 nhiều. Embedding dùng thêm ảnh lật ngang (flip TTA), cùng người trên ảnh mẫu 0,92–0,99, khác người ≤ 0,23, nên 0,40 vẫn còn biên rộng. Đo lại trên camera thật bằng `face-service/tools/calibrate.py` (in FAR/FRR theo từng ngưỡng và ngưỡng gợi ý); log `identify` của face-service ghi `score`, `second`, `liveness` của mỗi lần quét để xem vì sao không khớp.
 
 Các số trên chỉ là điểm xuất phát. Trước khi bật, phải **hiệu chỉnh** trên bộ ảnh tự thu (≥ 20 người × 5 ảnh, nhiều điều kiện ánh sáng): chọn `T_match` sao cho tỉ lệ nhận nhầm người (FAR) ≈ 0 trên bộ thử, chấp nhận tỉ lệ từ chối đúng người (FRR) cao hơn. Nguyên tắc: **từ chối nhầm thì khách dùng QR; nhận nhầm thì người khác vào bằng vé của mình**, nên luôn ưu tiên giảm nhận nhầm.
 
@@ -381,7 +384,7 @@ Chủ dự án đồng ý các đề xuất D1–D7 ở §13. Code nằm ở `fa
 | Mục | Trạng thái |
 |---|---|
 | face-service | Đã code: FastAPI, ONNX Runtime CPU tự cài SCRFD + ArcFace (không dùng gói `insightface` để khỏi biên dịch C++), liveness MiniFASNet chuyển sang ONNX lúc build image, MySQL `eventhub_face` (migration `face-service/migrations`), embedding mã hóa AES-256-GCM với AAD là `user_id`, cache RAM một instance |
-| Đăng ký mặt | Đã code 1–3 ảnh (frontend chụp 3 khung cách nhau 300 ms), kiểm cùng một người, liveness, chặn một mặt nhiều tài khoản (D5, bật bằng `FACE_DUPLICATE_CHECK`), nhật ký đồng ý |
+| Đăng ký mặt | Đã code 1–5 ảnh (frontend chụp 5 khung cách nhau 250 ms; từ 3 khung trở lên chỉ cần 2 khung đạt, khung nhòe/chớp mắt/liveness thấp bị bỏ), kiểm cùng một người, liveness, chặn một mặt nhiều tài khoản (D5, bật bằng `FACE_DUPLICATE_CHECK`), nhật ký đồng ý |
 | Ticket | Đã code: Flyway `V3__face_scan.sql`, `GateScanSupport` dùng chung cho QR và mặt, `FaceGateService`, `FaceClient`, `FaceMatchTokens`, 4 endpoint `/gate/*/face*`, giới hạn 30 lần/phút mỗi người quét, cờ `eventhub.face.enabled` |
 | Gateway | Đã thêm route `face-service` và 4 đường quét mặt vào route `ticket-service`, luật quyền tương ứng |
 | Frontend | Đã code: mục "Check-in bằng khuôn mặt" ở trang tài khoản (chỉ CUSTOMER), công tắc "Mã QR / Khuôn mặt" ở trang soát vé, hộp chọn vé khi nhiều vé, nút chuyển sang QR khi thất bại. Bật mặc định, tắt bằng `NEXT_PUBLIC_FACE_CHECKIN=false` |
@@ -393,4 +396,4 @@ Khác với bản thiết kế ở trên:
 
 - Bước 3.2 kiểm quyền + khung giờ trước khi lấy ứng viên, đúng như thiết kế; thêm bước giới hạn tần suất trước cả kiểm quyền.
 - Model tải lúc build bằng `face-service/tools/fetch.py` (Python thuần, không cần apt/curl/git trong image), **đã ghim SHA-256** như §7.1: `buffalo_l.zip` v0.7 `80ffe37d…b0ca2f`, zip repo Silent-Face-Anti-Spoofing ở commit `b6d5f04` `801e5afc…131474`. Sai mã băm thì dừng build.
-- Ngưỡng `T_match` 0.45, `T_margin` 0.08, `T_live` 0.90 là giá trị khởi đầu, **chưa hiệu chỉnh**.
+- Ngưỡng hạ còn `T_match` 0.40, `T_margin` 0.06, `T_live` 0.60 (§7.2), **chưa hiệu chỉnh trên camera thật**.

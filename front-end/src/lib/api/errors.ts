@@ -61,7 +61,7 @@ export const errors: Record<string, string> = {
   TICKET_SERVICE_UNAVAILABLE: "Dịch vụ vé đang bận. Vui lòng thử lại sau.",
 
   // Quét / đăng ký khuôn mặt
-  FACE_IMAGE_INVALID: "Ảnh chưa dùng được: đứng nơi đủ sáng, nhìn thẳng camera, chỉ một người trong khung hình.",
+  FACE_IMAGE_INVALID: "Ảnh chưa đạt yêu cầu. Hãy chọn ảnh rõ, đủ sáng, chỉ có một người, nhìn thẳng và để mặt gần giữa khung.",
   FACE_LIVENESS_FAILED: "Không xác nhận được người thật. Không dùng ảnh chụp hoặc màn hình điện thoại.",
   FACE_NOT_MATCHED: "Không nhận ra chủ vé hợp lệ của sự kiện này. Hãy quét QR trên vé.",
   FACE_MULTIPLE_TICKETS: "Người này có nhiều vé, hãy chọn đúng vé.",

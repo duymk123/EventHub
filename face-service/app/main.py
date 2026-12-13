@@ -35,6 +35,24 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 MIGRATIONS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "migrations")
 # Lý do ảnh không dùng được → mã lỗi khi đăng ký (cổng soát vé do ticket-service tự đổi lý do thành mã lỗi).
 IMAGE_REASONS = {"INVALID_IMAGE", "NO_FACE", "MULTIPLE_FACES", "LOW_QUALITY"}
+# Frontend chụp 5 khung liên tiếp khi đăng ký bằng camera; tải ảnh lên tối đa 3 ảnh.
+MAX_ENROLL_IMAGES = 5
+MAX_UPLOAD_IMAGES = 3
+
+
+def _describe(analyses) -> str:
+    """Tóm tắt lý do ảnh hỏng cho log hiệu chỉnh ngưỡng (không có ảnh hay embedding)."""
+    parts = []
+    for a in analyses:
+        bits = [a.reason + (f"/{a.detail}" if a.detail else "")]
+        if a.face_size is not None:
+            bits.append(f"size={a.face_size:.0f}")
+        if a.sharpness is not None:
+            bits.append(f"sharp={a.sharpness:.0f}")
+        if a.liveness is not None:
+            bits.append(f"live={a.liveness:.2f}")
+        parts.append(" ".join(bits))
+    return "[" + "; ".join(parts) + "]"
 
 
 class State:
@@ -133,30 +151,58 @@ def get_mine(request: Request):
 @app.post("/api/v1/faces/me", status_code=201)
 def enroll(request: Request,
            images: Annotated[list[UploadFile], File()],
+           livenessImage: Annotated[UploadFile | None, File()] = None,
+           enrollmentSource: Annotated[str, Form()] = "CAMERA",
            consent: Annotated[str, Form()] = "",
            consentVersion: Annotated[str, Form()] = ""):
     user = _customer(request)
     settings = state.settings
     if consent.strip().lower() != "true" or consentVersion != settings.consent_version:
         raise ApiError(400, "FACE_CONSENT_REQUIRED", "Consent to the current version is required")
-    if not 1 <= len(images) <= 3:
-        raise ApiError(400, "VALIDATION_ERROR", "images: between 1 and 3 images are required")
+    if enrollmentSource not in {"CAMERA", "UPLOAD"}:
+        raise ApiError(400, "VALIDATION_ERROR", "enrollmentSource: must be CAMERA or UPLOAD")
+    limit = MAX_ENROLL_IMAGES if enrollmentSource == "CAMERA" else MAX_UPLOAD_IMAGES
+    if not 1 <= len(images) <= limit:
+        raise ApiError(400, "VALIDATION_ERROR", f"images: between 1 and {limit} images are required")
 
-    vectors, qualities = [], []
+    # Camera chụp liên tiếp nhiều khung: khung chớp mắt, nhòe hay liveness thấp thì bỏ, chỉ cần 2 khung tốt.
+    # Ảnh tải lên do người dùng tự chọn nên ảnh nào cũng phải đạt, để họ biết cần đổi ảnh.
+    needed = 2 if enrollmentSource == "CAMERA" and len(images) > 2 else len(images)
+    # Ảnh camera cần liveness. Ảnh tải lên chỉ kiểm chất lượng/khuôn mặt; check-in ở cổng sẽ kiểm người thật.
+    check_liveness = enrollmentSource == "CAMERA" and livenessImage is None
+    vectors, qualities, rejected = [], [], []
     for upload in images:
-        analysis = state.engine.analyze(_read(upload))
-        if analysis.reason == "LIVENESS_FAILED":
-            raise ApiError(400, "FACE_LIVENESS_FAILED", "Liveness check failed")
+        analysis = state.engine.analyze(_read(upload), check_liveness=check_liveness)
         if analysis.reason:
-            raise ApiError(400, "FACE_IMAGE_INVALID", f"Face image rejected: {analysis.reason}")
+            rejected.append(analysis)
+            continue
         vectors.append(analysis.embedding)
         qualities.append(analysis.quality or 0.0)
+    log.info("enroll frames=%d usable=%d rejected=%s", len(images), len(vectors), _describe(rejected))
+    if len(vectors) < needed:
+        reasons = [a.reason for a in rejected]
+        # Liveness chỉ là lý do khi mọi khung hỏng đều vì liveness; còn lại báo ảnh chưa đạt để người dùng chụp lại.
+        if reasons and all(r == "LIVENESS_FAILED" for r in reasons):
+            raise ApiError(400, "FACE_LIVENESS_FAILED", "Liveness check failed")
+        reason = max(set(reasons), key=reasons.count) if reasons else "LOW_QUALITY"
+        raise ApiError(400, "FACE_IMAGE_INVALID", f"Face image rejected: {reason}")
+
+    if livenessImage is not None:
+        live_analysis = state.engine.analyze(_read(livenessImage))
+        if live_analysis.reason == "LIVENESS_FAILED":
+            raise ApiError(400, "FACE_LIVENESS_FAILED", "Liveness check failed")
+        if live_analysis.reason:
+            raise ApiError(400, "FACE_IMAGE_INVALID", f"Face image rejected: {live_analysis.reason}")
+        vectors.append(live_analysis.embedding)
+        qualities.append(live_analysis.quality or 0.0)
 
     stacked = np.stack(vectors)
     similarity = stacked @ stacked.T
     if len(vectors) > 1 and float(similarity[np.triu_indices(len(vectors), 1)].min()) < settings.enroll_consistency:
         raise ApiError(400, "FACE_IMAGE_INVALID", "Face image rejected: INCONSISTENT")
-    mean = stacked.mean(axis=0)
+    # Khung nét hơn đóng góp nhiều hơn vào embedding mẫu.
+    weights = np.asarray(qualities, dtype=np.float32) + 0.1
+    mean = (stacked * weights[:, None]).sum(axis=0)
     mean /= np.linalg.norm(mean)
 
     if settings.duplicate_check:
@@ -197,8 +243,10 @@ def identify(request: Request,
 
     started = time.perf_counter()
     result = _identify(_read(image), candidates)
-    log.info("identify candidates=%d matched=%s reason=%s took=%dms", len(candidates), result["matched"],
-             result["reason"], (time.perf_counter() - started) * 1000)
+    # Điểm số chỉ ghi ở log server (không trả qua ticket-service khi không khớp) để hiệu chỉnh ngưỡng trên camera thật.
+    log.info("identify candidates=%d matched=%s reason=%s score=%s second=%s liveness=%s detail=%s took=%dms",
+             len(candidates), result["matched"], result["reason"], result["score"], result["secondScore"],
+             result["liveness"], result.pop("_detail", None), (time.perf_counter() - started) * 1000)
     return JSONResponse(result)
 
 
@@ -214,6 +262,7 @@ def _identify(data: bytes, candidates: list[str]) -> dict:
     result["liveness"] = None if analysis.liveness is None else round(analysis.liveness, 4)
     if analysis.reason:
         result["reason"] = analysis.reason
+        result["_detail"] = _describe([analysis])
         return result
     scores = gallery @ analysis.embedding
     order = np.argsort(scores)[::-1]

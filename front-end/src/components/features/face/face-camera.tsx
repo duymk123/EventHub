@@ -1,11 +1,11 @@
 "use client";
-// Camera chụp khuôn mặt cho đăng ký (trang tài khoản) và quét mặt ở cổng. Chỉ chụp khi người dùng bấm nút; ảnh
-// gửi đi là JPEG cạnh dài 640px, không lưu lại trên trình duyệt (docs/plans/face-service.md §10).
+// Camera chụp khuôn mặt cho đăng ký (trang tài khoản) và quét mặt ở cổng. Ảnh gửi đi là JPEG cạnh dài 1280px (mặt
+// đủ nhiều điểm ảnh khi đứng cách camera ~1 m), không lưu lại trên trình duyệt (docs/plans/face-service.md §10).
 import { useEffect, useRef, useState } from "react";
 import { Camera, CameraOff, ScanFace } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cameraError, type CameraState } from "../ticket/qr-scanner";
-import { checkFrame, FRAME_HINTS, loadFaceDetector, type FrameCheck } from "./face-detector";
+import { checkFrame, FRAME_HINTS, loadFaceDetector, SEND_LONG_SIDE, type FrameResult } from "./face-detector";
 
 const MESSAGES: Record<CameraState, string> = {
   off: "Bật camera để chụp khuôn mặt.",
@@ -21,14 +21,24 @@ const MESSAGES: Record<CameraState, string> = {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Chụp khung hình hiện tại thành JPEG cạnh dài tối đa 640px. */
+/** Lần tự chụp ở cổng: canRetry = được thử lại ngay nếu lần này không nhận ra (tối đa AUTO_ATTEMPTS lần mỗi người). */
+export interface CaptureAttempt {
+  auto: boolean;
+  canRetry: boolean;
+}
+
+/** Số lần tự chụp cho một người đứng trước camera trước khi chờ họ rời khung hình. */
+const AUTO_ATTEMPTS = 3;
+const RETRY_DELAY = 1200;
+
+/** Chụp khung hình hiện tại thành JPEG cạnh dài tối đa SEND_LONG_SIDE. */
 function grab(video: HTMLVideoElement, canvas: HTMLCanvasElement): Promise<Blob> {
-  const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+  const scale = Math.min(1, SEND_LONG_SIDE / Math.max(video.videoWidth, video.videoHeight));
   canvas.width = Math.round(video.videoWidth * scale);
   canvas.height = Math.round(video.videoHeight * scale);
   canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
   return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("capture failed"))), "image/jpeg", 0.85),
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("capture failed"))), "image/jpeg", 0.92),
   );
 }
 
@@ -40,16 +50,19 @@ export function FaceCamera({
   disabled = false,
   autoCapture = false,
 }: {
-  /** Nhận các ảnh đã chụp; trả Promise để nút bị khóa tới khi xử lý xong. */
-  onCapture: (images: Blob[]) => unknown;
+  /**
+   * Nhận các ảnh đã chụp; trả Promise để nút bị khóa tới khi xử lý xong. Khi tự chụp, trả false nghĩa là chưa nhận
+   * ra: camera chụp lại sau RETRY_DELAY nếu attempt.canRetry.
+   */
+  onCapture: (images: Blob[], attempt: CaptureAttempt) => unknown;
   actionLabel: string;
-  /** Số khung hình chụp liên tiếp, cách nhau 300ms (đăng ký dùng 3). */
+  /** Số khung hình chụp liên tiếp, cách nhau 250ms (đăng ký dùng 5; server bỏ khung nhòe/chớp mắt). */
   frames?: number;
   facingMode?: "user" | "environment";
   disabled?: boolean;
   /**
-   * Tự chụp khi thấy đúng một khuôn mặt đủ lớn, ở giữa, giữ yên khoảng 0,6 giây (cổng soát vé). Sau mỗi lần chụp
-   * chờ người đó rời khung hình (hoặc 6 giây) mới chụp tiếp, để không quét lại cùng một người.
+   * Tự chụp khi thấy đúng một khuôn mặt đủ lớn, ở giữa, đủ sáng, giữ yên khoảng 0,6 giây (cổng soát vé). Không nhận
+   * ra thì thử lại tối đa AUTO_ATTEMPTS lần; xong một người thì chờ họ rời khung hình (hoặc 6 giây) mới chụp tiếp.
    */
   autoCapture?: boolean;
 }) {
@@ -76,7 +89,12 @@ export function FaceCamera({
     setState("starting");
     try {
       stream.current = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: {
+          facingMode: { ideal: facingMode },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+          frameRate: { ideal: 30 },
+        },
         audio: false,
       });
       if (video.current) {
@@ -90,17 +108,17 @@ export function FaceCamera({
     }
   }
 
-  async function capture() {
+  async function capture(attempt: CaptureAttempt = { auto: false, canRetry: false }) {
     if (busy.current || !video.current || !canvas.current || video.current.readyState < 2) return;
     busy.current = true;
     setCapturing(true);
     try {
       const images: Blob[] = [];
       for (let i = 0; i < frames; i++) {
-        if (i > 0) await sleep(300);
+        if (i > 0) await sleep(250);
         images.push(await grab(video.current, canvas.current));
       }
-      await onCapture(images);
+      return await onCapture(images, attempt);
     } finally {
       busy.current = false;
       setCapturing(false);
@@ -117,33 +135,54 @@ export function FaceCamera({
     let stopped = false;
     let timer: ReturnType<typeof setInterval> | undefined;
     let stable = 0;
-    // Sau một lần chụp: chờ không còn mặt trong khung hình hoặc hết 6 giây.
+    let previous: FrameResult["center"];
+    // Xong một người (nhận ra, hoặc hết lượt thử): chờ không còn mặt trong khung hình hoặc hết 6 giây.
     let waitUntil = 0;
     let waitingForExit = false;
+    // Chưa nhận ra nhưng còn lượt: chụp lại sau thời điểm này.
+    let retryAt = 0;
+    let attempts = 0;
     void loadFaceDetector().then((detector) => {
       if (stopped || !detector) return;
       timer = setInterval(() => {
         const el = video.current;
         if (!el || el.readyState < 2 || busy.current) return;
-        let check: FrameCheck;
+        let frame: FrameResult;
         try {
-          check = checkFrame(detector, el, performance.now());
+          frame = checkFrame(detector, el, performance.now(), previous);
         } catch {
           return;
         }
+        previous = frame.center;
+        const check = frame.check;
         setHint(FRAME_HINTS[check]);
         if (!autoCapture || blocked.current) return;
         const now = Date.now();
         if (waitingForExit) {
-          if (check === "none" || now > waitUntil) waitingForExit = false;
-          else return;
+          if (check === "none" || now > waitUntil) {
+            waitingForExit = false;
+            attempts = 0;
+          } else return;
         }
+        // Người cũ đã đi mà chưa kịp hết lượt thử: người tiếp theo được đủ lượt.
+        if (check === "none") attempts = 0;
+        if (now < retryAt) return;
         stable = check === "ok" ? stable + 1 : 0;
         if (stable >= 3) {
           stable = 0;
+          attempts++;
+          const canRetry = attempts < AUTO_ATTEMPTS;
+          // Mặc định coi như xong người này; kết quả "chưa nhận ra" bên dưới mở lại lượt thử.
           waitingForExit = true;
           waitUntil = now + 6000;
-          void captureRef.current();
+          void captureRef.current({ auto: true, canRetry }).then((result) => {
+            if (result === false && canRetry) {
+              waitingForExit = false;
+              retryAt = Date.now() + RETRY_DELAY;
+            } else {
+              attempts = 0;
+            }
+          });
         }
       }, 200);
     });
@@ -159,22 +198,29 @@ export function FaceCamera({
   const on = state === "on";
   return (
     <div className="scanner-preview">
-      <video
-        ref={video}
-        muted
-        playsInline
-        aria-label="Camera chụp khuôn mặt"
-        // Camera trước hiển thị như gương cho dễ canh mặt; ảnh gửi đi không bị lật.
-        style={{
-          display: on ? "block" : "none",
-          width: "100%",
-          borderRadius: 12,
-          transform: facingMode === "user" ? "scaleX(-1)" : undefined,
-        }}
-      />
+      <div className="relative w-full overflow-hidden rounded-xl bg-black" style={{ display: on ? "block" : "none" }}>
+        <video
+          ref={video}
+          muted
+          playsInline
+          aria-label="Camera chụp khuôn mặt"
+          // Giữ preview cùng chiều với luồng video gốc, không lật như gương.
+          style={{
+            display: "block",
+            width: "100%",
+            borderRadius: 12,
+            transform: "none",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 h-[78%] w-[42%] -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-2 border-dashed border-white shadow-[0_0_0_999px_rgba(12,18,30,0.24)]"
+        />
+      </div>
       <canvas ref={canvas} hidden />
       {!on && <ScanFace size={90} strokeWidth={1} />}
       <span role="status">{on && hint ? hint : MESSAGES[state]}</span>
+      {on && <span className="muted text-xs">Canh khuôn mặt bên trong khung oval.</span>}
       {on && autoCapture && <span className="muted text-xs">Tự chụp khi thấy rõ khuôn mặt, hoặc bấm nút.</span>}
       <div className="mt-3 flex flex-wrap justify-center gap-2">
         {on ? (

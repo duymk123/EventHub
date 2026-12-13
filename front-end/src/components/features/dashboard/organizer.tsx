@@ -57,7 +57,7 @@ import {
   Empty,
 } from "../shared";
 import { QrScanner } from "../ticket/qr-scanner";
-import { FACE_ENABLED, FaceCamera } from "../face/face-camera";
+import { FACE_ENABLED, FaceCamera, type CaptureAttempt } from "../face/face-camera";
 import { ApiError } from "@/lib/api/errors";
 import type { FaceTicketOptionDto, GateScanDto } from "@/types/api";
 import { downloadCsv } from "./overview";
@@ -964,6 +964,10 @@ function gateFeedback(ok: boolean) {
   }
 }
 
+/** Lỗi quét mặt có thể hết khi chụp lại khung khác (người vừa chớp mắt, quay đầu, ánh sáng thay đổi). */
+const FACE_RETRYABLE = new Set(["FACE_IMAGE_INVALID", "FACE_LIVENESS_FAILED", "FACE_NOT_MATCHED"]);
+const RETRY = "retry" as const;
+
 interface FaceSelection {
   matchToken: string;
   tickets: FaceTicketOptionDto[];
@@ -1092,21 +1096,27 @@ export function Checkin() {
     void refresh(["analytics", "attendance", eventId]);
   }
 
-  /** Quét mặt: người có nhiều vé thì hiện danh sách để chọn thay vì báo lỗi. */
-  function scanFace(images: Blob[]) {
-    if (busy || !images[0]) return;
+  /**
+   * Quét mặt: người có nhiều vé thì hiện danh sách để chọn thay vì báo lỗi. Lần tự chụp còn lượt thử mà chưa nhận
+   * ra (ảnh tối/nhòe, liveness thấp, điểm khớp chưa đủ) thì không báo lỗi, trả false để camera chụp lại ngay.
+   */
+  async function scanFace(images: Blob[], attempt: CaptureAttempt): Promise<boolean> {
+    if (busy || !images[0]) return false;
     if (!eventId) {
       setResult({ kind: "fail", title: "Chưa chọn sự kiện", text: "Chọn sự kiện cần soát vé rồi quét lại.", at: Date.now() });
       gateFeedback(false);
-      return;
+      return false;
     }
     setSelection(null);
     setResult({ kind: "checking" });
-    return run(
+    const outcome = await run(
       async () => {
         try {
           return await ticketApi.scanFace(action, { image: images[0], eventId, gateId });
         } catch (error) {
+          if (attempt.canRetry && error instanceof ApiError && FACE_RETRYABLE.has(error.code)) {
+            return RETRY;
+          }
           if (error instanceof ApiError && error.code === "FACE_MULTIPLE_TICKETS") {
             setSelection({
               matchToken: String(error.details.matchToken ?? ""),
@@ -1121,9 +1131,10 @@ export function Checkin() {
         }
       },
       (r) => {
-        if (r) scanSucceeded(r);
+        if (r && r !== RETRY) scanSucceeded(r);
       },
     );
+    return outcome !== undefined && outcome !== RETRY;
   }
 
   function selectTicket(ticketId: string) {
