@@ -172,32 +172,37 @@ textarea:focus-visible {
   color: var(--primary);
 }
 .scan-loading {
-  --scan-cell: 10px;
-  --scan-gap: 4px;
+  --scan-cell: 7px;
+  --scan-gap: 3px;
+  --scan-pad: 10px;
+  --scan-beam: 2px;
+  /* Quãng đường tia quét: hết chiều cao lưới 7 ô, trừ độ dày tia. */
+  --scan-travel: calc(7 * var(--scan-cell) + 6 * var(--scan-gap) - var(--scan-beam));
   --scan-purple: var(--primary);
-  --scan-pink: #db2777;
+  --scan-pink: #e0558f;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   font-family: var(--font-body), sans-serif;
 }
 .scan-loading-frame {
   position: relative;
   display: grid;
-  padding: 14px;
+  padding: var(--scan-pad);
   place-items: center;
 }
 .scan-loading-corner {
   position: absolute;
-  width: 18px;
-  height: 18px;
-  border: 3px solid var(--amber);
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--amber);
+  opacity: 0.9;
 }
-.scan-loading-corner.tl { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 6px; }
-.scan-loading-corner.tr { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 6px; }
-.scan-loading-corner.bl { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 6px; }
-.scan-loading-corner.br { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 6px; }
+.scan-loading-corner.tl { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 7px; }
+.scan-loading-corner.tr { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 7px; }
+.scan-loading-corner.bl { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 7px; }
+.scan-loading-corner.br { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 7px; }
 .scan-loading-grid {
   display: grid;
   grid-template-columns: repeat(7, var(--scan-cell));
@@ -206,11 +211,11 @@ textarea:focus-visible {
 .scan-loading-grid > span {
   width: var(--scan-cell);
   height: var(--scan-cell);
-  border-radius: 2px;
+  border-radius: 2.5px;
 }
 .scan-loading-grid > .on,
 .scan-loading-grid > .accent {
-  animation: scan-loading-blink 1.4s ease-in-out var(--cell-delay, 0ms) infinite;
+  animation: scan-loading-blink 1.8s ease-in-out var(--cell-delay, 0ms) infinite;
 }
 .scan-loading-grid > .on {
   background: var(--scan-purple);
@@ -220,19 +225,19 @@ textarea:focus-visible {
 }
 .scan-loading-beam {
   position: absolute;
-  top: 14px;
-  right: 6px;
-  left: 6px;
-  height: 3px;
+  top: var(--scan-pad);
+  right: 4px;
+  left: 4px;
+  height: var(--scan-beam);
   border-radius: 999px;
-  background: linear-gradient(90deg, transparent, var(--scan-pink) 18%, var(--scan-pink) 82%, transparent);
-  box-shadow: 0 0 10px 3px rgb(219 39 119 / 35%);
-  animation: scan-loading-sweep 1.6s ease-in-out infinite alternate;
+  background: linear-gradient(90deg, transparent, var(--scan-pink) 25%, var(--scan-pink) 75%, transparent);
+  box-shadow: 0 0 8px 2px rgb(224 85 143 / 28%);
+  animation: scan-loading-sweep 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
 }
 .scan-loading-label {
   color: var(--foreground);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   letter-spacing: 0.01em;
 }
 .route-loading {
@@ -276,26 +281,25 @@ textarea:focus-visible {
 }
 .navigation-loading-panel {
   display: grid;
-  min-width: 232px;
-  padding: 28px 32px 24px;
+  min-width: 168px;
+  padding: 20px 24px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-xl, 16px);
   background: var(--card);
-  box-shadow: 0 16px 48px rgb(22 22 29 / 10%);
+  box-shadow: 0 12px 36px rgb(22 22 29 / 8%);
   place-items: center;
 }
 @keyframes navigation-loading-in {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-/* Tia quét đi hết chiều cao lưới 7 ô (7 × 10px + 6 × 4px = 94px), trừ độ dày tia. */
 @keyframes scan-loading-sweep {
   from { transform: translateY(0); }
-  to { transform: translateY(91px); }
+  to { transform: translateY(var(--scan-travel)); }
 }
 @keyframes scan-loading-blink {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.45; }
+  50% { opacity: 0.55; }
 }
 @media (max-width: 640px) {
   .route-loading,
@@ -323,7 +327,7 @@ textarea:focus-visible {
     animation: none;
   }
   .scan-loading-beam {
-    transform: translateY(45px);
+    transform: translateY(calc(var(--scan-travel) / 2));
   }
 }
 .desktop-nav {
