@@ -6,6 +6,7 @@ import com.eventhub.ticket.common.Actor;
 import com.eventhub.ticket.common.BusinessRole;
 import com.eventhub.ticket.common.ErrorCode;
 import com.eventhub.ticket.common.SeatingMode;
+import com.eventhub.ticket.common.TicketTier;
 import com.eventhub.ticket.common.TicketTypeStatus;
 import com.eventhub.ticket.dto.request.CreateTicketTypesRequest;
 import com.eventhub.ticket.dto.request.TicketTypeInput;
@@ -95,14 +96,16 @@ class TicketTypeServiceImplTest {
         when(seats.countByTypeAndStatus(anyList())).thenReturn(List.of());
 
         CreateTicketTypesRequest request = new CreateTicketTypesRequest(eventId, List.of(
-                new TicketTypeInput("Khán đài A", new BigDecimal("1500000"), 0, 0, "#f59e0b", SeatingMode.ASSIGNED, 1),
-                new TicketTypeInput("GA Standing", new BigDecimal("800000"), null, null, "#10b981", SeatingMode.GA, 2)
+                new TicketTypeInput("Khán đài A", new BigDecimal("1500000"), 0, 0, "#f59e0b", SeatingMode.ASSIGNED, 1, TicketTier.VIP),
+                new TicketTypeInput("GA Standing", new BigDecimal("800000"), null, null, "#10b981", SeatingMode.GA, 2, null)
         ));
 
         List<TicketTypeResponse> result = service.createTypes(organizer, request);
 
         assertEquals(2, result.size());
         assertEquals("Khán đài A", result.get(0).name());
+        assertEquals(TicketTier.VIP, result.get(0).tier());
+        assertEquals(TicketTier.STANDARD, result.get(1).tier());
         assertEquals("#f59e0b", result.get(0).color());
         assertEquals(SeatingMode.ASSIGNED, result.get(0).seatingMode());
         assertEquals("GA Standing", result.get(1).name());
@@ -129,16 +132,17 @@ class TicketTypeServiceImplTest {
         when(venueLayouts.existsById(eventId)).thenReturn(true);
 
         UpdateTicketTypeRequest badReq = new UpdateTicketTypeRequest(
-                null, null, 5, 10, null, null, null);
+                null, null, 5, 10, null, null, null, null);
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> service.updateType(organizer, typeId, badReq));
         assertEquals(ErrorCode.VALIDATION_ERROR, ex.getErrorCode());
 
         when(seats.countByTypeAndStatus(anyList())).thenReturn(List.of());
         UpdateTicketTypeRequest metaReq = new UpdateTicketTypeRequest(
-                "VIP Front", new BigDecimal("2500000"), null, null, "#ef4444", 1, TicketTypeStatus.ACTIVE);
+                "VIP Front", new BigDecimal("2500000"), null, null, "#ef4444", 1, TicketTypeStatus.ACTIVE, TicketTier.PREMIUM);
         TicketTypeResponse updated = service.updateType(organizer, typeId, metaReq);
         assertEquals("VIP Front", updated.name());
+        assertEquals(TicketTier.PREMIUM, updated.tier());
         assertEquals(new BigDecimal("2500000"), updated.price());
         assertEquals("#ef4444", updated.color());
     }

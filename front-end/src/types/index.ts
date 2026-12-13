@@ -1,7 +1,9 @@
 export type Role = "CUSTOMER" | "ORGANIZER" | "ADMIN";
 export type EventStatus =
   "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED" | "PUBLISHED" | "CLOSED";
-export type LegacyTierName = "VIP" | "PREMIUM" | "STANDARD";
+/** Hạng vé dùng để lọc và gom báo cáo; tên khu (TicketType.name) đặt tự do. */
+export type Tier = "VIP" | "PREMIUM" | "STANDARD";
+export type LegacyTierName = Tier;
 export type TierName = string;
 export type SeatingMode = "ASSIGNED" | "GA";
 export type TicketStatus =
@@ -23,6 +25,8 @@ export type TakenSeatState = "HELD" | "SOLD";
 export interface TicketType {
   id: string;
   name: TierName;
+  /** Hạng vé (VIP, PREMIUM, STANDARD), tách khỏi tên khu tự do. */
+  tier: Tier;
   price: number;
   /** Số hàng ghế organizer nhập cho zone của sự kiện này. */
   rowCount: number;

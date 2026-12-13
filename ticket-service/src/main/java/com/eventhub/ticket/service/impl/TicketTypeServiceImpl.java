@@ -7,6 +7,7 @@ import com.eventhub.ticket.common.BusinessRole;
 import com.eventhub.ticket.common.ErrorCode;
 import com.eventhub.ticket.common.SeatStatus;
 import com.eventhub.ticket.common.SeatingMode;
+import com.eventhub.ticket.common.TicketTier;
 import com.eventhub.ticket.common.TicketTypeStatus;
 import com.eventhub.ticket.dto.request.CreateTicketTypesRequest;
 import com.eventhub.ticket.dto.request.TicketTypeInput;
@@ -96,13 +97,15 @@ public class TicketTypeServiceImpl implements TicketTypeService {
                     int rows = input.rowCount() == null ? 0 : input.rowCount();
                     int perRow = input.seatsPerRow() == null ? 0 : input.seatsPerRow();
                     SeatingMode mode = input.seatingMode() == null ? SeatingMode.ASSIGNED : input.seatingMode();
+                    TicketTier tier = input.tier() == null ? TicketTier.fromName(input.name()) : input.tier();
                     String color = (input.color() == null || input.color().isBlank())
-                            ? defaultColor(input.name().trim()) : input.color().trim();
+                            ? defaultColor(tier) : input.color().trim();
                     int sortOrder = input.sortOrder() == null ? idx : input.sortOrder();
 
                     TicketType type = new TicketType();
                     type.setEventId(request.eventId());
                     type.setName(input.name().trim());
+                    type.setTier(tier);
                     type.setPrice(input.price());
                     type.setRowCount(rows);
                     type.setSeatsPerRow(perRow);
@@ -146,6 +149,9 @@ public class TicketTypeServiceImpl implements TicketTypeService {
                         throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Ticket type name must not be blank");
                     }
                     type.setName(trimmed);
+                }
+                if (request.tier() != null) {
+                    type.setTier(request.tier());
                 }
                 if (request.price() != null) {
                     type.setPrice(request.price());
@@ -224,12 +230,16 @@ public class TicketTypeServiceImpl implements TicketTypeService {
     }
 
     @Override
-    public List<TicketTypeResponse> listTypes(UUID eventId, Actor viewer) {
+    public List<TicketTypeResponse> listTypes(UUID eventId, Actor viewer, TicketTier tier) {
         InternalEventResponse event = eventClient.getInternal(eventId);
         if (!canManage(viewer, event)) {
             requirePublic(event);
         }
-        return responses(types.findByEventId(eventId));
+        List<TicketType> list = types.findByEventId(eventId);
+        if (tier != null) {
+            list = list.stream().filter(type -> type.getTier() == tier).toList();
+        }
+        return responses(list);
     }
 
     private static boolean canManage(Actor viewer, InternalEventResponse event) {
@@ -290,12 +300,11 @@ public class TicketTypeServiceImpl implements TicketTypeService {
                 .toList();
     }
 
-    private static String defaultColor(String name) {
-        return switch (name.toUpperCase(Locale.ROOT)) {
-            case "VIP" -> "#f59e0b";
-            case "PREMIUM" -> "#a855f7";
-            case "STANDARD" -> "#3b82f6";
-            default -> "#6366f1";
+    private static String defaultColor(TicketTier tier) {
+        return switch (tier) {
+            case VIP -> "#f59e0b";
+            case PREMIUM -> "#a855f7";
+            case STANDARD -> "#3b82f6";
         };
     }
 

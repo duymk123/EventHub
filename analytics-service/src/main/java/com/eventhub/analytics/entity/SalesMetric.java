@@ -64,10 +64,16 @@ public class SalesMetric {
     private UUID ticketTypeId;
 
     /**
-     * Tên hạng vé được snapshot, nhận VIP, PREMIUM hoặc STANDARD.
+     * Tên khu được snapshot, organizer đặt tự do.
      */
     @Column(name = "ticket_type_name", nullable = false, length = 100)
     private String ticketTypeName;
+
+    /**
+     * Hạng vé VIP, PREMIUM hoặc STANDARD; báo cáo toàn hệ thống gom theo cột này.
+     */
+    @Column(name = "ticket_tier", nullable = false, length = 20)
+    private String ticketTier;
 
     /**
      * Ngày Việt Nam dùng làm khóa nhóm metric theo event và hạng vé.

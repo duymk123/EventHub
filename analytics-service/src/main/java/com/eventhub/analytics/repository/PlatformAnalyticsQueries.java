@@ -33,8 +33,8 @@ public class PlatformAnalyticsQueries {
     /** Số vé check-in lần đầu trong một ngày Việt Nam. */
     public record DailyAttendanceRow(LocalDate date, long attendees) {}
 
-    /** Tổng theo tên hạng vé snapshot. */
-    public record TicketTypeRow(String name, long validTickets, BigDecimal netRevenue) {}
+    /** Tổng theo hạng vé (ticket_tier). */
+    public record TicketTypeRow(String tier, long validTickets, BigDecimal netRevenue) {}
 
     /** Tổng doanh số của một khoảng ngày. */
     public record SalesSum(BigDecimal revenue, BigDecimal refunded, long sold, long refundedTickets) {}
@@ -94,11 +94,11 @@ public class PlatformAnalyticsQueries {
     }
 
     /**
-     * Gom theo tên hạng vé vì mỗi sự kiện có ticket_type_id riêng.
+     * Gom theo hạng vé (ticket_tier) vì mỗi sự kiện có ticket_type_id riêng và tên khu đặt tự do.
      */
-    public List<TicketTypeRow> byTicketTypeName(LocalDate from, LocalDate to, Collection<UUID> scope) {
-        return jdbc.query("SELECT ticket_type_name, SUM(tickets_sold - tickets_refunded), "
-                        + "SUM(revenue - refunded_amount)" + SALES_FILTER + " GROUP BY ticket_type_name",
+    public List<TicketTypeRow> byTicketTier(LocalDate from, LocalDate to, Collection<UUID> scope) {
+        return jdbc.query("SELECT ticket_tier, SUM(tickets_sold - tickets_refunded), "
+                        + "SUM(revenue - refunded_amount)" + SALES_FILTER + " GROUP BY ticket_tier",
                 dateParams(from, to, scope),
                 (row, i) -> new TicketTypeRow(row.getString(1), row.getLong(2), row.getBigDecimal(3)));
     }

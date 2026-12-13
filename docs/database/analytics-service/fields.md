@@ -15,7 +15,8 @@ Một dòng là số liệu của **một sự kiện + một hạng vé + một
 | `id` | CHAR(36), PK, bắt buộc | ID của dòng thống kê. Không phải ID sự kiện hoặc ID đơn. | UUID của dòng VIP ngày 29/10 |
 | `event_id` | CHAR(36), bắt buộc | Sự kiện đang được thống kê; ID mềm sang Event. API `/analytics/events/{id}/sales` lọc trường này. | UUID sự kiện “Đêm nhạc tháng 11” |
 | `ticket_type_id` | CHAR(36), bắt buộc | Hạng vé cụ thể thuộc sự kiện đó; ID mềm sang Ticket. Hai sự kiện cùng có tên VIP vẫn có ID hạng vé khác nhau. | UUID hạng VIP của sự kiện trên |
-| `ticket_type_name` | VARCHAR(100), bắt buộc | Tên hạng vé được lưu cùng số liệu để hiển thị báo cáo mà không cần gọi Ticket mỗi lần đọc. | `VIP` |
+| `ticket_type_name` | VARCHAR(100), bắt buộc | Tên khu được lưu cùng số liệu để hiển thị báo cáo mà không cần gọi Ticket mỗi lần đọc. | `Khán đài C & D` |
+| `ticket_tier` | VARCHAR(20), bắt buộc, DEFAULT `STANDARD` (V4) | Hạng vé VIP, PREMIUM hoặc STANDARD. Báo cáo toàn hệ thống (`byTicketType`) gom theo cột này, nên khu tên tự do vẫn cộng đúng vào hạng. | `VIP` |
 | `metric_date` | DATE, bắt buộc | Ngày mà số liệu được xếp vào, dùng lọc from/to và nhóm báo cáo theo ngày. Ngày Việt Nam từ paidAt/refundedAt theo xác nhận 2026-11-05. | `2026-10-29` |
 | `revenue` | DECIMAL(14,2), bắt buộc, DEFAULT 0 | Tiền bán vé đã cộng vào dòng. Repository hiện cộng từ doanh số, không tự trừ tiền hoàn vào cột này. Không phải giá một vé. | `1000000.00` cho hai vé giá 500000 |
 | `tickets_sold` | INT, bắt buộc, DEFAULT 0 | Tổng số vé đã bán được cộng vào dòng, không phải số đơn và không phải số vé còn bán. | `2` |

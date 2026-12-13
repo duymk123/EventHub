@@ -21,13 +21,13 @@ class CustomTicketTypeEventValidationTest {
         OrderPaidEvent paid = new OrderPaidEvent(
                 UUID.randomUUID(), "order.paid", now, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                 "VND", new BigDecimal("1500000"), now,
-                List.of(new OrderPaidEvent.Item(UUID.randomUUID(), "Khán đài A (VIP)", 1,
+                List.of(new OrderPaidEvent.Item(UUID.randomUUID(), "Khán đài A", "VIP", 1,
                         new BigDecimal("1500000"), new BigDecimal("1500000"))));
 
         OrderRefundedEvent refunded = new OrderRefundedEvent(
                 UUID.randomUUID(), "order.refunded", now, UUID.randomUUID(), UUID.randomUUID(),
                 UUID.randomUUID(), UUID.randomUUID(), "VND", new BigDecimal("800000"), now,
-                List.of(new OrderRefundedEvent.Item(UUID.randomUUID(), "GA Standing", 1, new BigDecimal("800000"))));
+                List.of(new OrderRefundedEvent.Item(UUID.randomUUID(), "GA Standing", null, 1, new BigDecimal("800000"))));
 
         assertTrue(validator.validate(paid).isEmpty());
         assertTrue(validator.validate(refunded).isEmpty());

@@ -39,6 +39,7 @@ import { eventApi, ticketApi } from "@/lib/api/endpoints";
 import { eventSchema, type EventForm } from "@/schemas/forms";
 import { money, dateLabel, timeLabel } from "@/lib/utils";
 import { MAX_ROWS, MAX_SEATS_PER_ROW, rowLabel, withTaken } from "@/lib/seats";
+import { tierFromName } from "@/lib/tiers";
 import { toTicketType } from "@/lib/api/adapters";
 import {
   findUnlinkedBlock,
@@ -275,6 +276,7 @@ function draftTier(name: TierName): TicketType {
     {
       id: `new-${name}`,
       name,
+      tier: tierFromName(name),
       price,
       rowCount,
       seatsPerRow,
@@ -411,6 +413,7 @@ function EditorForm({
         eventId,
         fresh.map((t) => ({
           name: t.name,
+          tier: t.tier,
           price: t.price,
           rowCount: t.rowCount,
           seatsPerRow: t.seatsPerRow,

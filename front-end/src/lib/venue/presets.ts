@@ -8,9 +8,9 @@ export const VENUE_PRESETS: Record<VenuePresetType, PresetBlueprint> = {
     canvasWidth: 1000,
     canvasHeight: 640,
     suggestedTicketTypes: [
-      { key: "vip", name: "VIP", price: 2000000, color: "#f59e0b", seatingMode: "ASSIGNED", sortOrder: 1 },
-      { key: "ga", name: "GA Standing", price: 900000, color: "#10b981", seatingMode: "GA", sortOrder: 2 },
-      { key: "std", name: "Standard", price: 600000, color: "#3b82f6", seatingMode: "ASSIGNED", sortOrder: 3 },
+      { key: "vip", name: "VIP", tier: "VIP", price: 2000000, color: "#f59e0b", seatingMode: "ASSIGNED", sortOrder: 1 },
+      { key: "ga", name: "GA Standing", tier: "STANDARD", price: 900000, color: "#10b981", seatingMode: "GA", sortOrder: 2 },
+      { key: "std", name: "Standard", tier: "STANDARD", price: 600000, color: "#3b82f6", seatingMode: "ASSIGNED", sortOrder: 3 },
     ],
     elements: [
       { id: "st_main", type: "stage", x: 300, y: 20, width: 400, height: 54, shape: "rect", label: "SÂN KHẤU CHÍNH" },
@@ -28,8 +28,8 @@ export const VENUE_PRESETS: Record<VenuePresetType, PresetBlueprint> = {
     canvasWidth: 1000,
     canvasHeight: 640,
     suggestedTicketTypes: [
-      { key: "orc", name: "Orchestra", price: 1800000, color: "#f59e0b", seatingMode: "ASSIGNED", sortOrder: 1 },
-      { key: "bal", name: "Balcony", price: 1000000, color: "#a855f7", seatingMode: "ASSIGNED", sortOrder: 2 },
+      { key: "orc", name: "Orchestra", tier: "VIP", price: 1800000, color: "#f59e0b", seatingMode: "ASSIGNED", sortOrder: 1 },
+      { key: "bal", name: "Balcony", tier: "PREMIUM", price: 1000000, color: "#a855f7", seatingMode: "ASSIGNED", sortOrder: 2 },
     ],
     elements: [
       { id: "st_th", type: "stage", x: 290, y: 20, width: 420, height: 52, shape: "curved", label: "SÂN KHẤU NHÀ HÁT" },
@@ -44,8 +44,8 @@ export const VENUE_PRESETS: Record<VenuePresetType, PresetBlueprint> = {
     canvasWidth: 1000,
     canvasHeight: 640,
     suggestedTicketTypes: [
-      { key: "vip_tbl", name: "Bàn VIP", price: 2500000, color: "#f59e0b", seatingMode: "ASSIGNED", sortOrder: 1 },
-      { key: "std_tbl", name: "Bàn Tiêu chuẩn", price: 1200000, color: "#3b82f6", seatingMode: "ASSIGNED", sortOrder: 2 },
+      { key: "vip_tbl", name: "Bàn VIP", tier: "VIP", price: 2500000, color: "#f59e0b", seatingMode: "ASSIGNED", sortOrder: 1 },
+      { key: "std_tbl", name: "Bàn Tiêu chuẩn", tier: "STANDARD", price: 1200000, color: "#3b82f6", seatingMode: "ASSIGNED", sortOrder: 2 },
     ],
     elements: [
       { id: "st_bq", type: "stage", x: 310, y: 20, width: 380, height: 48, shape: "rect", label: "HEAD TABLE / SÂN KHẤU" },
@@ -65,9 +65,9 @@ export const VENUE_PRESETS: Record<VenuePresetType, PresetBlueprint> = {
     canvasWidth: 1000,
     canvasHeight: 640,
     suggestedTicketTypes: [
-      { key: "kha", name: "Khán đài A (VIP)", price: 1500000, color: "#f59e0b", seatingMode: "ASSIGNED", sortOrder: 1 },
-      { key: "khb", name: "Khán đài B", price: 900000, color: "#a855f7", seatingMode: "ASSIGNED", sortOrder: 2 },
-      { key: "khcd", name: "Khán đài C & D", price: 450000, color: "#3b82f6", seatingMode: "ASSIGNED", sortOrder: 3 },
+      { key: "kha", name: "Khán đài A (VIP)", tier: "VIP", price: 1500000, color: "#f59e0b", seatingMode: "ASSIGNED", sortOrder: 1 },
+      { key: "khb", name: "Khán đài B", tier: "PREMIUM", price: 900000, color: "#a855f7", seatingMode: "ASSIGNED", sortOrder: 2 },
+      { key: "khcd", name: "Khán đài C & D", tier: "STANDARD", price: 450000, color: "#3b82f6", seatingMode: "ASSIGNED", sortOrder: 3 },
     ],
     elements: [
       { id: "dec_field", type: "decor", decorKind: "field", x: 260, y: 185, width: 480, height: 270, label: "SÂN THI ĐẤU" },
@@ -84,8 +84,8 @@ export const VENUE_PRESETS: Record<VenuePresetType, PresetBlueprint> = {
     canvasWidth: 1000,
     canvasHeight: 640,
     suggestedTicketTypes: [
-      { key: "front", name: "Vòng trong", price: 1600000, color: "#f59e0b", seatingMode: "ASSIGNED", sortOrder: 1 },
-      { key: "outer", name: "Vòng ngoài", price: 850000, color: "#3b82f6", seatingMode: "ASSIGNED", sortOrder: 2 },
+      { key: "front", name: "Vòng trong", tier: "VIP", price: 1600000, color: "#f59e0b", seatingMode: "ASSIGNED", sortOrder: 1 },
+      { key: "outer", name: "Vòng ngoài", tier: "STANDARD", price: 850000, color: "#3b82f6", seatingMode: "ASSIGNED", sortOrder: 2 },
     ],
     elements: [
       { id: "st_amp", type: "stage", x: 370, y: 20, width: 260, height: 50, shape: "curved", label: "SÂN KHẤU NGOÀI TRỜI" },
@@ -100,7 +100,7 @@ export const VENUE_PRESETS: Record<VenuePresetType, PresetBlueprint> = {
     canvasWidth: 1000,
     canvasHeight: 640,
     suggestedTicketTypes: [
-      { key: "vip", name: "VIP", price: 1500000, color: "#f59e0b", seatingMode: "ASSIGNED", sortOrder: 1 },
+      { key: "vip", name: "VIP", tier: "VIP", price: 1500000, color: "#f59e0b", seatingMode: "ASSIGNED", sortOrder: 1 },
     ],
     elements: [
       { id: "st_blank", type: "stage", x: 340, y: 25, width: 320, height: 48, shape: "rect", label: "SÂN KHẤU" },

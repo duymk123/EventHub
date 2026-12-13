@@ -38,12 +38,13 @@ public record OrderRefundedEvent(
      * Một dòng dữ liệu hạng vé trong event.
      *
      * @param ticketTypeId UUID hạng vé, là khóa nhóm số liệu theo từng hạng.
-     * @param ticketTypeName Tên hạng vé được snapshot, nhận VIP, PREMIUM hoặc STANDARD.
+     * @param ticketTypeName Tên khu được snapshot, organizer đặt tự do (ví dụ "Khán đài C và D").
+     * @param ticketTier Hạng vé VIP, PREMIUM hoặc STANDARD; message cũ không có thì suy ra từ tên.
      * @param quantity Số lượng vé của dòng, cần là số nguyên dương.
      * @param refundedAmount Tiền hoàn được phân bổ cho hạng vé hoặc tổng tiền hoàn của dòng báo cáo.
      */
     public record Item(
             @NotNull UUID ticketTypeId, @NotBlank @Size(max = 100) String ticketTypeName,
-            @Positive int quantity,
+            @Size(max = 20) String ticketTier, @Positive int quantity,
             @NotNull @DecimalMin("0") @Digits(integer = 12, fraction = 2) BigDecimal refundedAmount) {}
 }

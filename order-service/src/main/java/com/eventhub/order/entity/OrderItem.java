@@ -50,6 +50,10 @@ public class OrderItem {
     @Column(name = "ticket_type_name", nullable = false, length = 100)
     private String ticketTypeName;
 
+    /** Hạng vé snapshot (VIP, PREMIUM, STANDARD); ticketTypeName là tên khu tự do. */
+    @Column(name = "ticket_tier", nullable = false, length = 20)
+    private String ticketTier = "STANDARD";
+
     @Column(nullable = false)
     private Integer quantity;
 

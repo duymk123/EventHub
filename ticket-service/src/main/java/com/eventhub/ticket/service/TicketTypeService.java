@@ -1,6 +1,7 @@
 package com.eventhub.ticket.service;
 
 import com.eventhub.ticket.common.Actor;
+import com.eventhub.ticket.common.TicketTier;
 import com.eventhub.ticket.dto.request.CreateTicketTypesRequest;
 import com.eventhub.ticket.dto.request.UpdateTicketTypeRequest;
 import com.eventhub.ticket.dto.response.EventCapacityResponse;
@@ -27,9 +28,10 @@ public interface TicketTypeService {
 
     /**
      * Hạng vé của sự kiện; số lượng chỉ tham khảo, reserve mới là bước quyết định. Sự kiện chưa công khai chỉ
-     * ORGANIZER chủ sự kiện và ADMIN đọc được (để cấu hình/duyệt), viewer null là khách chưa đăng nhập.
+     * ORGANIZER chủ sự kiện và ADMIN đọc được (để cấu hình/duyệt), viewer null là khách chưa đăng nhập. tier khác null
+     * thì chỉ trả các khu thuộc hạng đó.
      */
-    List<TicketTypeResponse> listTypes(UUID eventId, Actor viewer);
+    List<TicketTypeResponse> listTypes(UUID eventId, Actor viewer, TicketTier tier);
 
     /** C12: sơ đồ ghế của một zone (public, sự kiện phải đang công khai). */
     SeatMapResponse getSeatMap(UUID typeId);

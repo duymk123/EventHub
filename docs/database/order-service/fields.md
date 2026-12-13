@@ -49,7 +49,8 @@ Mua hai VIP và một STANDARD tạo hai dòng items, không phải ba. Mỗi d�
 | `id` | CHAR(36), PK, bắt buộc | ID dòng mua hạng vé, được holder tham chiếu. | UUID dòng I-VIP |
 | `order_id` | CHAR(36), bắt buộc, FK | Đơn cha, trỏ orders.id trong cùng DB. | UUID O |
 | `ticket_type_id` | CHAR(36), bắt buộc | Hạng vé được mua; ID mềm sang Ticket. | UUID hạng VIP của E |
-| `ticket_type_name` | VARCHAR(100), bắt buộc | Tên hạng tại thời điểm mua, giữ để xem lịch sử mà không phụ thuộc tên hiện tại phía Ticket. | `VIP` |
+| `ticket_type_name` | VARCHAR(100), bắt buộc | Tên khu tại thời điểm mua, giữ để xem lịch sử mà không phụ thuộc tên hiện tại phía Ticket. | `Khán đài C & D` |
+| `ticket_tier` | VARCHAR(20), bắt buộc, DEFAULT `STANDARD` (V3) | Hạng vé (VIP, PREMIUM, STANDARD) tại thời điểm mua, lấy từ Ticket; gửi kèm `ticketTier` trong order.paid/order.refunded. | `VIP` |
 | `quantity` | INT, bắt buộc, > 0 | Số vé mua của hạng này. Service phải có đủ từng ấy người nhận trong order_holders. | `2` |
 | `unit_price` | DECIMAL(14,2), bắt buộc, >= 0 | Giá một vé đã được chốt từ Ticket, không phải giá tùy ý client gửi. | `500000.00` |
 | `line_total` | DECIMAL(14,2), bắt buộc | Tổng tiền riêng dòng, DDL yêu cầu bằng quantity × unit_price. | `1000000.00` |

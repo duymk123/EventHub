@@ -7,7 +7,8 @@ import java.util.UUID;
  * Một dòng trong bảng phân tích doanh số theo loại vé.
  *
  * @param ticketTypeId UUID hạng vé, là khóa nhóm số liệu theo từng hạng.
- * @param ticketTypeName Tên hạng vé được snapshot, nhận VIP, PREMIUM hoặc STANDARD.
+ * @param ticketTypeName Tên khu được snapshot, organizer đặt tự do.
+ * @param ticketTier Hạng vé VIP, PREMIUM hoặc STANDARD.
  * @param revenue Doanh thu gộp của dòng báo cáo.
  * @param refundedAmount Tiền hoàn được phân bổ cho hạng vé hoặc tổng tiền hoàn của dòng báo cáo.
  * @param netRevenue Doanh thu thuần được tính bằng doanh thu gộp trừ tiền hoàn.
@@ -17,6 +18,7 @@ import java.util.UUID;
 public record TicketTypeSales(
         UUID ticketTypeId,
         String ticketTypeName,
+        String ticketTier,
         BigDecimal revenue,
         BigDecimal refundedAmount,
         BigDecimal netRevenue,

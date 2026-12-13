@@ -490,11 +490,11 @@ function TierBreakdown({
   return (
     <div className="tier-bars">
       {items.map((t) => (
-        <div key={t.ticketTypeName}>
+        <div key={t.ticketTier}>
           <div>
             <span>
-              <i style={{ background: (TIER_COLOR as Record<string, string>)[t.ticketTypeName] ?? "var(--viz-series-1)" }} />
-              {t.ticketTypeName}
+              <i style={{ background: (TIER_COLOR as Record<string, string>)[t.ticketTier] ?? "var(--viz-series-1)" }} />
+              {t.ticketTier}
             </span>
             <b>
               {count(t.ticketsSold)} vé{" "}
@@ -505,7 +505,7 @@ function TierBreakdown({
             <span
               style={{
                 width: `${(t.ticketsSold / total) * 100}%`,
-                background: (TIER_COLOR as Record<string, string>)[t.ticketTypeName] ?? "var(--viz-series-1)",
+                background: (TIER_COLOR as Record<string, string>)[t.ticketTier] ?? "var(--viz-series-1)",
               }}
             />
           </div>

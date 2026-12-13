@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ticketApi } from "@/lib/api/endpoints";
 import { toTicketType } from "@/lib/api/adapters";
 import { ApiError } from "@/lib/api/errors";
+import { tierFromName } from "@/lib/tiers";
 import { buildPreset } from "@/lib/venue/presets";
 import { blockCapacity, totalLayoutSeats } from "@/lib/venue/seat-generator";
 import { findUnlinkedBlock, isDraftTypeId, persistVenueDraft, takePendingVenueDraft, type VenueDraft } from "@/lib/venue/persist";
@@ -33,6 +34,7 @@ function makeDraftTicketType(s: SuggestedTicketType): TicketType {
   return {
     id: `draft-${s.key}-${Math.random().toString(36).slice(2, 6)}`,
     name: s.name,
+    tier: s.tier ?? tierFromName(s.name),
     price: s.price,
     rowCount: 0,
     seatsPerRow: 0,
@@ -477,6 +479,7 @@ export function VenueEditor({
               const draft = makeDraftTicketType({
                 key: `custom_${Date.now().toString(36).slice(-4)}`,
                 name: input.name,
+                tier: input.tier,
                 price: input.price,
                 color: input.color,
                 seatingMode: input.seatingMode,

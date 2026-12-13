@@ -25,11 +25,12 @@ public interface SalesMetricRepository extends JpaRepository<SalesMetric, UUID>,
      */
     @Modifying
     @Query(value = """
-            INSERT INTO sales_metrics (id, event_id, ticket_type_id, ticket_type_name, metric_date,
+            INSERT INTO sales_metrics (id, event_id, ticket_type_id, ticket_type_name, ticket_tier, metric_date,
                                        revenue, tickets_sold, refunded_amount, tickets_refunded, updated_at)
-            VALUES (:id, :eventId, :ticketTypeId, :ticketTypeName, :metricDate,
+            VALUES (:id, :eventId, :ticketTypeId, :ticketTypeName, :ticketTier, :metricDate,
                     :revenue, :qty, 0, 0, :at)
             ON DUPLICATE KEY UPDATE
+                ticket_tier = VALUES(ticket_tier),
                 revenue = revenue + VALUES(revenue),
                 tickets_sold = tickets_sold + VALUES(tickets_sold),
                 updated_at = GREATEST(updated_at, VALUES(updated_at))
@@ -38,6 +39,7 @@ public interface SalesMetricRepository extends JpaRepository<SalesMetric, UUID>,
                    @Param("eventId") UUID eventId,
                    @Param("ticketTypeId") UUID ticketTypeId,
                    @Param("ticketTypeName") String ticketTypeName,
+                   @Param("ticketTier") String ticketTier,
                    @Param("metricDate") LocalDate metricDate,
                    @Param("revenue") BigDecimal revenue,
                    @Param("qty") int qty,
@@ -49,11 +51,12 @@ public interface SalesMetricRepository extends JpaRepository<SalesMetric, UUID>,
      */
     @Modifying
     @Query(value = """
-            INSERT INTO sales_metrics (id, event_id, ticket_type_id, ticket_type_name, metric_date,
+            INSERT INTO sales_metrics (id, event_id, ticket_type_id, ticket_type_name, ticket_tier, metric_date,
                                        revenue, tickets_sold, refunded_amount, tickets_refunded, updated_at)
-            VALUES (:id, :eventId, :ticketTypeId, :ticketTypeName, :metricDate,
+            VALUES (:id, :eventId, :ticketTypeId, :ticketTypeName, :ticketTier, :metricDate,
                     0, 0, :amount, :qty, :at)
             ON DUPLICATE KEY UPDATE
+                ticket_tier = VALUES(ticket_tier),
                 refunded_amount = refunded_amount + VALUES(refunded_amount),
                 tickets_refunded = tickets_refunded + VALUES(tickets_refunded),
                 updated_at = GREATEST(updated_at, VALUES(updated_at))
@@ -62,6 +65,7 @@ public interface SalesMetricRepository extends JpaRepository<SalesMetric, UUID>,
                      @Param("eventId") UUID eventId,
                      @Param("ticketTypeId") UUID ticketTypeId,
                      @Param("ticketTypeName") String ticketTypeName,
+                     @Param("ticketTier") String ticketTier,
                      @Param("metricDate") LocalDate metricDate,
                      @Param("amount") BigDecimal amount,
                      @Param("qty") int qty,
@@ -94,13 +98,14 @@ public interface SalesMetricRepository extends JpaRepository<SalesMetric, UUID>,
      * Dữ liệu được gom để truyền qua các bước xử lý.
      *
      * @param ticketTypeId UUID hạng vé, là khóa nhóm số liệu theo từng hạng.
-     * @param ticketTypeName Tên hạng vé được snapshot, nhận VIP, PREMIUM hoặc STANDARD.
+     * @param ticketTypeName Tên khu được snapshot, organizer đặt tự do.
+     * @param ticketTier Hạng vé VIP, PREMIUM hoặc STANDARD.
      * @param revenue Doanh thu gộp của dòng báo cáo.
      * @param refundedAmount Tiền hoàn được phân bổ cho hạng vé hoặc tổng tiền hoàn của dòng báo cáo.
      * @param ticketsSold Số vé đã bán gộp của dòng.
      * @param ticketsRefunded Số vé đã hoàn của dòng.
      */
-    record TicketTypeSalesRow(UUID ticketTypeId, String ticketTypeName,
+    record TicketTypeSalesRow(UUID ticketTypeId, String ticketTypeName, String ticketTier,
                               BigDecimal revenue, BigDecimal refundedAmount,
                               int ticketsSold, int ticketsRefunded) {}
 }

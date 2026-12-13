@@ -1,5 +1,6 @@
 package com.eventhub.analytics.service.impl;
 
+import com.eventhub.analytics.common.TicketTiers;
 import com.eventhub.analytics.messaging.InvalidEventException;
 import com.eventhub.analytics.messaging.event.*;
 import com.eventhub.analytics.repository.ProjectionRepository;
@@ -64,6 +65,7 @@ public class AnalyticsProjectionServiceImpl implements AnalyticsProjectionServic
         for (var item : event.items()) {
             // UUID mới phục vụ INSERT, unique event/type/date chọn dòng cần cộng khi đã tồn tại.
             metrics.upsertSale(UUID.randomUUID(), event.eventId(), item.ticketTypeId(), item.ticketTypeName(),
+                    TicketTiers.resolve(item.ticketTier(), item.ticketTypeName()),
                     event.paidAt().atZone(reportingZone).toLocalDate(), item.lineTotal(), item.quantity(), event.paidAt());
         }
         repository.addSalesSnapshot(event.eventId(), total, quantity, event.paidAt());
@@ -93,6 +95,7 @@ public class AnalyticsProjectionServiceImpl implements AnalyticsProjectionServic
         repository.lockSnapshot(event.eventId(), event.refundedAt());
         for (var item : event.items()) {
             metrics.upsertRefund(UUID.randomUUID(), event.eventId(), item.ticketTypeId(), item.ticketTypeName(),
+                    TicketTiers.resolve(item.ticketTier(), item.ticketTypeName()),
                     event.refundedAt().atZone(reportingZone).toLocalDate(),
                     item.refundedAmount(), item.quantity(), event.refundedAt());
         }

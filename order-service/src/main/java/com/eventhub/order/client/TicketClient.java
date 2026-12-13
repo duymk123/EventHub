@@ -39,7 +39,7 @@ public class TicketClient {
             "RESERVATION_NOT_FOUND", "RESERVATION_RELEASED_OR_EXPIRED", "TICKET_ALREADY_CHECKED_IN", "TICKET_NOT_FOUND");
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ReservedItem(UUID ticketTypeId, String name, int quantity, BigDecimal unitPrice,
+    public record ReservedItem(UUID ticketTypeId, String name, String tier, int quantity, BigDecimal unitPrice,
                                List<ReservedSeat> seats) {
     }
 

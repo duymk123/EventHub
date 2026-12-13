@@ -1,4 +1,4 @@
-import type { SeatingMode } from "@/types";
+import type { SeatingMode, Tier } from "@/types";
 import type { VenueElementDto, VenueLayoutJsonDto, VenuePresetTypeDto } from "@/types/api";
 
 export type VenuePresetType = VenuePresetTypeDto;
@@ -26,6 +26,8 @@ export interface GeneratedSeatPoint {
 export interface SuggestedTicketType {
   key: string;
   name: string;
+  /** Hạng vé; thiếu (file JSON cũ) thì suy ra từ tên. */
+  tier?: Tier;
   price: number;
   color: string;
   seatingMode: SeatingMode;

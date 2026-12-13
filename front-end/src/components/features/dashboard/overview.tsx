@@ -276,7 +276,7 @@ function Dashboard({
             </div>
             {(["STANDARD", "PREMIUM", "VIP"] as const).map((tier, i) => {
               const n =
-                data?.overview.byTicketType.find((t) => t.ticketTypeName === tier)
+                data?.overview.byTicketType.find((t) => t.ticketTier === tier)
                   ?.ticketsSold ?? 0;
               return (
                 <div className="tier-breakdown" key={tier}>

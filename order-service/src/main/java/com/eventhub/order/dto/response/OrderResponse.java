@@ -28,11 +28,11 @@ public record OrderResponse(UUID id, UUID customerId, UUID eventId, UUID reserva
                 order.getPaidAt(), order.getCreatedAt());
     }
 
-    public record OrderItemResponse(UUID ticketTypeId, String ticketTypeName, Integer quantity, BigDecimal unitPrice,
-                                    BigDecimal lineTotal, List<HolderResponse> holders) {
+    public record OrderItemResponse(UUID ticketTypeId, String ticketTypeName, String ticketTier, Integer quantity,
+                                    BigDecimal unitPrice, BigDecimal lineTotal, List<HolderResponse> holders) {
 
         static OrderItemResponse from(OrderItem item) {
-            return new OrderItemResponse(item.getTicketTypeId(), item.getTicketTypeName(), item.getQuantity(),
+            return new OrderItemResponse(item.getTicketTypeId(), item.getTicketTypeName(), item.getTicketTier(), item.getQuantity(),
                     item.getUnitPrice(), item.getLineTotal(),
                     item.getHolders().stream().sorted(Comparator.comparing(OrderHolder::getSeatLabel))
                             .map(HolderResponse::from).toList());

@@ -64,6 +64,7 @@ public class AnalyticsReportReadService {
         List<TicketTypeSales> byTicketType = typeRows.stream().map(row -> new TicketTypeSales(
                 row.ticketTypeId(),
                 row.ticketTypeName(),
+                row.ticketTier(),
                 row.revenue(),
                 row.refundedAmount(),
                 row.revenue().subtract(row.refundedAmount()),

@@ -5,6 +5,7 @@ import type {
   TicketTypeDto, UserDto,
 } from "@/types/api";
 import { seatId } from "@/lib/seats";
+import { isTier, TIER_DEFAULT_COLOR, TIER_RANK, tierFromName } from "@/lib/tiers";
 
 /** Backend chưa lưu ảnh sự kiện: chọn ảnh có sẵn theo danh mục (quyết định 2026-11-24). */
 const IMAGES = ["/images/concert.jpg", "/images/festival.jpg", "/images/indie.jpg", "/images/art.jpg",
@@ -69,6 +70,7 @@ export function toEvent(dto: EventDto | EventSummaryDto): Event {
 
 /** Hạng vé + (nếu có) sơ đồ ghế: `taken` theo nhãn ghế, `seatIds` nhãn → UUID để gửi khi đặt vé. */
 export function toTicketType(dto: TicketTypeDto, seatMap?: SeatMapDto): TicketType {
+  const tier = isTier(dto.tier) ? dto.tier : tierFromName(dto.name);
   const taken: TicketType["taken"] = {};
   const seatIds: Record<string, string> = {};
   seatMap?.rows.forEach((row) =>
@@ -80,6 +82,7 @@ export function toTicketType(dto: TicketTypeDto, seatMap?: SeatMapDto): TicketTy
   return {
     id: dto.id,
     name: dto.name,
+    tier,
     price: Number(dto.price),
     rowCount: dto.rowCount,
     seatsPerRow: dto.seatsPerRow,
@@ -90,25 +93,10 @@ export function toTicketType(dto: TicketTypeDto, seatMap?: SeatMapDto): TicketTy
     seatIds: seatMap ? seatIds : undefined,
     held: dto.heldSeats,
     sold: dto.soldSeats,
-    color: dto.color ?? defaultTierColor(dto.name),
+    color: dto.color ?? TIER_DEFAULT_COLOR[tier],
     seatingMode: dto.seatingMode ?? "ASSIGNED",
-    sortOrder: dto.sortOrder ?? (TIER_ORDER[dto.name] ?? 99),
+    sortOrder: dto.sortOrder ?? TIER_RANK[tier],
   };
-}
-
-const TIER_ORDER: Record<string, number> = { VIP: 0, PREMIUM: 1, STANDARD: 2 };
-
-function defaultTierColor(name: string): string {
-  switch (name.toUpperCase()) {
-    case "VIP":
-      return "#f59e0b";
-    case "PREMIUM":
-      return "#a855f7";
-    case "STANDARD":
-      return "#3b82f6";
-    default:
-      return "#6366f1";
-  }
 }
 
 export function withTicketTypes(event: Event, types: TicketType[]): Event {

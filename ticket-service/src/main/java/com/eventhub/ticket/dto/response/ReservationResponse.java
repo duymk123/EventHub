@@ -16,7 +16,7 @@ public record ReservationResponse(UUID reservationId, UUID orderId, ReservationS
         List<ReservedItem> items = reservation.getItems().stream()
                 .sorted(Comparator.comparing(item -> item.getTicketType().getId()))
                 .map(item -> new ReservedItem(item.getTicketType().getId(), item.getTicketType().getName(),
-                        item.getQuantity(), item.getUnitPrice(),
+                        item.getTicketType().getTier(), item.getQuantity(), item.getUnitPrice(),
                         seats.stream()
                                 .filter(seat -> seat.getSeat().getTicketType().getId()
                                         .equals(item.getTicketType().getId()))

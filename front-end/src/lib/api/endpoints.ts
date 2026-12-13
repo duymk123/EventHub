@@ -6,7 +6,7 @@ import type {
   QrDto, ReconciliationDto, RefundDto, RefundStatusDto, SalesReportDto, SaveVenueLayoutDto, SeatMapDto, SpringPage,
   TemplateDto, TemporaryPasswordDto, TicketDto, TicketTypeDto, UserDetailDto, UserDto, VenueLayoutDto, VenueSeatsDto,
 } from "@/types/api";
-import type { EventStatus, Role, SeatingMode, TierName } from "@/types";
+import type { EventStatus, Role, SeatingMode, Tier, TierName } from "@/types";
 
 // ---------------------------------------------------------------- Auth
 export const authApi = {
@@ -80,12 +80,15 @@ export const eventApi = {
 // ---------------------------------------------------------------- Ticket
 export const ticketApi = {
   // Gửi kèm token nếu đã đăng nhập: chủ sự kiện/ADMIN đọc được hạng vé của sự kiện chưa công bố.
-  typesOf: (eventId: string) => api<TicketTypeDto[]>(`/events/${eventId}/ticket-types`),
+  /** tier: chỉ lấy các khu thuộc một hạng (VIP, PREMIUM, STANDARD), không lọc theo tên khu. */
+  typesOf: (eventId: string, tier?: Tier) =>
+    api<TicketTypeDto[]>(`/events/${eventId}/ticket-types${tier ? `?tier=${tier}` : ""}`),
   seatMap: (typeId: string) => api<SeatMapDto>(`/ticket-types/${typeId}/seats`, { auth: false }),
   createTypes: (
     eventId: string,
     ticketTypes: {
       name: TierName;
+      tier?: Tier;
       price: number;
       rowCount?: number;
       seatsPerRow?: number;
@@ -98,6 +101,7 @@ export const ticketApi = {
     id: string,
     body: {
       name?: string;
+      tier?: Tier;
       price?: number;
       rowCount?: number;
       seatsPerRow?: number;

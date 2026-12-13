@@ -1,6 +1,7 @@
 package com.eventhub.ticket.entity;
 
 import com.eventhub.ticket.common.SeatingMode;
+import com.eventhub.ticket.common.TicketTier;
 import com.eventhub.ticket.common.TicketTypeStatus;
 
 import jakarta.persistence.Column;
@@ -34,6 +35,9 @@ public class TicketType {
     private UUID eventId;
     @Column(nullable = false, length = 100)
     private String name;
+    /** Hạng vé để lọc và gom báo cáo; name là tên khu hiển thị, đặt tự do. */
+    @Enumerated(EnumType.STRING) @JdbcTypeCode(SqlTypes.VARCHAR) @Column(nullable = false, length = 20)
+    private TicketTier tier = TicketTier.STANDARD;
     @Column(nullable = false, precision = 14, scale = 2)
     private BigDecimal price;
     /** C12: số hàng ghế organizer nhập; 0 = zone chưa mở bán (C08). */

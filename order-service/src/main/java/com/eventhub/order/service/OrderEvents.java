@@ -49,6 +49,7 @@ public final class OrderEvents {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("ticketTypeId", line.ticketTypeId());
             entry.put("ticketTypeName", line.ticketTypeName());
+            entry.put("ticketTier", line.ticketTier());
             entry.put("quantity", line.quantity());
             entry.put("refundedAmount", line.refundedAmount());
             return entry;
@@ -69,6 +70,7 @@ public final class OrderEvents {
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("ticketTypeId", item.getTicketTypeId());
         fields.put("ticketTypeName", item.getTicketTypeName());
+        fields.put("ticketTier", item.getTicketTier());
         fields.put("quantity", item.getQuantity());
         fields.put("unitPrice", item.getUnitPrice());
         fields.put("lineTotal", item.getLineTotal());

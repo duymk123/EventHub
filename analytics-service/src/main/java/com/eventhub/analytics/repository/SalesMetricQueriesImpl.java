@@ -47,16 +47,16 @@ public class SalesMetricQueriesImpl implements SalesMetricQueries {
     }
 
     /**
-     * GROUP BY ticket_type_id, chọn tên snapshot nhất quán bằng MAX và map UUID CHAR(36) về java.util.UUID.
+     * GROUP BY ticket_type_id, chọn tên và hạng snapshot nhất quán bằng MAX và map UUID CHAR(36) về java.util.UUID.
      */
     @Override
     public List<TicketTypeSalesRow> aggregateByTicketType(UUID eventId, LocalDate from, LocalDate to) {
         return jdbc.query("""
-                SELECT ticket_type_id, MAX(ticket_type_name), SUM(revenue), SUM(refunded_amount),
-                    SUM(tickets_sold), SUM(tickets_refunded)
+                SELECT ticket_type_id, MAX(ticket_type_name), MAX(ticket_tier), SUM(revenue),
+                    SUM(refunded_amount), SUM(tickets_sold), SUM(tickets_refunded)
                 """ + FILTER + " GROUP BY ticket_type_id ORDER BY ticket_type_id", params(eventId, from, to),
                 (row, index) -> new TicketTypeSalesRow(UUID.fromString(row.getString(1)), row.getString(2),
-                        row.getBigDecimal(3), row.getBigDecimal(4), row.getInt(5), row.getInt(6)));
+                        row.getString(3), row.getBigDecimal(4), row.getBigDecimal(5), row.getInt(6), row.getInt(7)));
     }
 
     /**

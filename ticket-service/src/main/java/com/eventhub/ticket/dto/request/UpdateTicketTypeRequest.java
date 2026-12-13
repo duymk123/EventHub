@@ -1,6 +1,7 @@
 package com.eventhub.ticket.dto.request;
 
 import com.eventhub.ticket.common.SeatLabels;
+import com.eventhub.ticket.common.TicketTier;
 import com.eventhub.ticket.common.TicketTypeStatus;
 
 import jakarta.validation.constraints.DecimalMin;
@@ -13,7 +14,7 @@ import java.math.BigDecimal;
 
 /**
  * Cập nhật từng phần: trường null giữ nguyên. Khi sự kiện đã có Venue Layout, chỉ cho cập nhật metadata
- * (name, price, color, sortOrder, status), không sửa rowCount/seatsPerRow qua endpoint này.
+ * (name, tier, price, color, sortOrder, status), không sửa rowCount/seatsPerRow qua endpoint này.
  */
 public record UpdateTicketTypeRequest(
         @Size(max = 100) String name,
@@ -22,5 +23,6 @@ public record UpdateTicketTypeRequest(
         @Min(0) @Max(SeatLabels.MAX_SEATS_PER_ROW) Integer seatsPerRow,
         @Size(max = 16) String color,
         Integer sortOrder,
-        TicketTypeStatus status) {
+        TicketTypeStatus status,
+        TicketTier tier) {
 }

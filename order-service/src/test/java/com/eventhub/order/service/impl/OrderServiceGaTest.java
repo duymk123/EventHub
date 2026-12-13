@@ -78,7 +78,7 @@ class OrderServiceGaTest {
             UUID orderId = inv.getArgument(0);
             return new TicketClient.Reservation(UUID.randomUUID(), orderId, "RESERVED", now.plusSeconds(600),
                     now.plusSeconds(3600), List.of(new TicketClient.ReservedItem(
-                    gaTypeId, "GA Standing", 2, new BigDecimal("800000"), List.of(
+                    gaTypeId, "GA Standing", "PREMIUM", 2, new BigDecimal("800000"), List.of(
                     new TicketClient.ReservedSeat(assignedSlot1, "GAL-001"),
                     new TicketClient.ReservedSeat(assignedSlot2, "GAR-001")))));
         });
@@ -97,6 +97,7 @@ class OrderServiceGaTest {
 
         ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
         verify(orders).saveAndFlush(orderCaptor.capture());
+        assertEquals("PREMIUM", orderCaptor.getValue().getItems().get(0).getTicketTier());
         var holders = orderCaptor.getValue().getItems().get(0).getHolders();
         assertEquals(2, holders.size());
         assertEquals(assignedSlot1, holders.get(0).getSeatId());

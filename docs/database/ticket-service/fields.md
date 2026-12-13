@@ -12,7 +12,8 @@ Một dòng là một hạng vé như VIP của một sự kiện, không phải
 |---|---|---|---|
 | `id` | CHAR(36), PK, bắt buộc | ID của hạng vé (zone) cụ thể; frontend dùng để lấy sơ đồ ghế của zone. | UUID hạng VIP sự kiện E |
 | `event_id` | CHAR(36), bắt buộc | Sự kiện mà hạng vé thuộc về. ID mềm sang Event, không phải FK vật lý. | UUID sự kiện E |
-| `name` | VARCHAR(100), bắt buộc | Tên hạng; chỉ VIP, PREMIUM, STANDARD theo CHECK của DDL và enum. | `VIP` |
+| `name` | VARCHAR(100), bắt buộc | Tên khu do organizer đặt tự do từ V2 (Venue Layout), duy nhất trong sự kiện. Không dùng để lọc theo hạng. | `Khán đài C & D` |
+| `tier` | VARCHAR(20), bắt buộc, DEFAULT `STANDARD` (V4) | Hạng vé VIP, PREMIUM hoặc STANDARD, tách khỏi tên khu. Lọc và gom báo cáo theo cột này: `WHERE tier = 'VIP'`, API `GET /events/{id}/ticket-types?tier=VIP`. Dữ liệu cũ được V4 suy ra từ tên. | `VIP` |
 | `price` | DECIMAL(14,2), bắt buộc | Giá bán hiện tại của một vé thuộc hạng này, không âm. Giá đã mua phải được chụp lại ở reservation/order để sau này đổi giá không sửa lịch sử. | `500000.00` |
 | `row_count` | INT, bắt buộc, DEFAULT 0, 0–30 | C12: số hàng ghế organizer nhập cho zone này của sự kiện. Hàng đặt nhãn A, B, C… 0 nghĩa là zone chưa mở bán (C08). | `5` |
 | `seats_per_row` | INT, bắt buộc, DEFAULT 0, 0–60 | C12: số ghế mỗi hàng, các hàng bằng nhau. | `20` |

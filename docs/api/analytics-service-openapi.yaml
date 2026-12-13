@@ -379,13 +379,13 @@ components:
             example: '2026-11'
     TicketTypeTotals:
       type: object
-      description: Gom theo tên hạng snapshot trên mọi sự kiện (ticket_type_id khác nhau giữa các sự kiện). ticketsSold là vé hợp lệ = bán - hoàn trong khoảng.
+      description: Gom theo hạng vé (ticket_tier) trên mọi sự kiện, vì ticket_type_id khác nhau giữa các sự kiện và tên khu đặt tự do. ticketsSold là vé hợp lệ = bán - hoàn trong khoảng.
       required:
-      - ticketTypeName
+      - ticketTier
       - ticketsSold
       - netRevenue
       properties:
-        ticketTypeName:
+        ticketTier:
           type: string
           enum:
           - VIP
@@ -639,6 +639,9 @@ components:
           minLength: 36
           maxLength: 36
         ticketTypeName:
+          type: string
+          description: Tên khu snapshot, đặt tự do.
+        ticketTier:
           type: string
           enum:
           - VIP

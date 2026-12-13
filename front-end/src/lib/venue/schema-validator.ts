@@ -1,4 +1,5 @@
 import type { TicketType } from "@/types";
+import { isTier, tierFromName } from "@/lib/tiers";
 import {
   isSellableElement,
   type ExportedVenuePackage,
@@ -32,6 +33,7 @@ export function buildExportPayload(
     return {
       key,
       name: t.name,
+      tier: t.tier,
       price: t.price,
       color: t.color,
       seatingMode: t.seatingMode,
@@ -110,8 +112,10 @@ export function validateImportPayload(raw: string): ValidationResult {
     const color = typeof t.color === "string" && t.color.trim() ? t.color.trim().slice(0, 16) : "#6366f1";
     const seatingMode = t.seatingMode === "GA" ? "GA" : "ASSIGNED";
     const sortOrder = typeof t.sortOrder === "number" ? Math.round(t.sortOrder) : idx + 1;
+    // File cũ không có tier: suy ra từ tên khu.
+    const tier = isTier(t.tier) ? t.tier : tierFromName(name);
     validKeys.add(key);
-    ticketTypes.push({ key, name, price, color, seatingMode, sortOrder });
+    ticketTypes.push({ key, name, tier, price, color, seatingMode, sortOrder });
   });
 
   const elements: ExportedVenuePackage["elements"] = [];

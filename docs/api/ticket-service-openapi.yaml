@@ -131,6 +131,12 @@ paths:
           format: uuid
           minLength: 36
           maxLength: 36
+      - name: tier
+        in: query
+        required: false
+        description: Chỉ trả các khu thuộc hạng này. Tên khu đặt tự do nên lọc theo tier, không theo name.
+        schema:
+          $ref: '#/components/schemas/TicketTier'
       responses:
         '200':
           description: Danh sách Ticket Type của Event
@@ -877,6 +883,13 @@ components:
       - VIP
       - PREMIUM
       - STANDARD
+    TicketTier:
+      type: string
+      description: Hạng vé dùng để lọc và gom báo cáo, tách khỏi tên khu tự do (name).
+      enum:
+      - VIP
+      - PREMIUM
+      - STANDARD
     TicketTypeStatus:
       type: string
       description: ACTIVE là trạng thái nêu rõ trong V2; INACTIVE là đề xuất kỹ thuật tắt bán. SOLD_OUT tính từ quota, không là trạng thái lưu bắt buộc.
@@ -907,7 +920,13 @@ components:
       - seatsPerRow
       properties:
         name:
-          $ref: '#/components/schemas/TicketTypeName'
+          type: string
+          maxLength: 100
+          description: Tên khu đặt tự do, duy nhất trong sự kiện.
+          example: Khán đài C & D
+        tier:
+          $ref: '#/components/schemas/TicketTier'
+          description: Không gửi thì server suy ra từ name (tên đúng là hạng, có chữ VIP/PREMIUM, còn lại STANDARD).
         price:
           type: number
           example: 1500000
@@ -945,6 +964,11 @@ components:
     UpdateTicketTypeRequest:
       type: object
       properties:
+        name:
+          type: string
+          maxLength: 100
+        tier:
+          $ref: '#/components/schemas/TicketTier'
         price:
           type: number
         rowCount:
@@ -971,7 +995,10 @@ components:
           minLength: 36
           maxLength: 36
         name:
-          $ref: '#/components/schemas/TicketTypeName'
+          type: string
+          description: Tên khu đặt tự do.
+        tier:
+          $ref: '#/components/schemas/TicketTier'
         price:
           type: number
         rowCount:

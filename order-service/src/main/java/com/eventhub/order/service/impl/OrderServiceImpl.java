@@ -3,6 +3,7 @@ package com.eventhub.order.service.impl;
 import com.eventhub.order.client.TicketClient;
 import com.eventhub.order.common.Actor;
 import com.eventhub.order.common.ErrorCode;
+import com.eventhub.order.common.TicketTiers;
 import com.eventhub.order.common.OrderStatus;
 import com.eventhub.order.dto.request.CreateOrderRequest;
 import com.eventhub.order.dto.response.OrderResponse;
@@ -296,6 +297,7 @@ public class OrderServiceImpl implements OrderService {
             item.setOrder(order);
             item.setTicketTypeId(input.ticketTypeId());
             item.setTicketTypeName(line.name());
+            item.setTicketTier(TicketTiers.resolve(line.tier(), line.name()));
             item.setQuantity(input.quantity());
             item.setUnitPrice(line.unitPrice());
             item.setLineTotal(lineTotal);

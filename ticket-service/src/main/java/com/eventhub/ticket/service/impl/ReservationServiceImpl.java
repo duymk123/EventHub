@@ -409,6 +409,7 @@ public class ReservationServiceImpl implements ReservationService {
             entry.put("ticketId", ticket.getId());
             entry.put("ticketTypeId", holder.ticketTypeId());
             entry.put("ticketTypeName", rs.getSeat().getTicketType().getName());
+            entry.put("ticketTier", rs.getSeat().getTicketType().getTier());
             entry.put("seatId", rs.getSeat().getId());
             entry.put("seatLabel", rs.getSeatLabel());
             entry.put("holderName", ticket.getHolderName());

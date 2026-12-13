@@ -58,6 +58,7 @@ export async function persistVenueDraft(
       eventId,
       toCreate.map((item, idx) => ({
         name: item.finalName,
+        tier: item.type.tier,
         price: item.type.price,
         rowCount: 0,
         seatsPerRow: 0,

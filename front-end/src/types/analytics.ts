@@ -3,7 +3,7 @@
 //   GET /api/v1/analytics/overview?from&to&granularity&eventId
 //   GET /api/v1/analytics/events?from&to&sort&page&size
 // Money values are VND; dates are yyyy-MM-dd (DAY) or yyyy-MM (MONTH) in Asia/Ho_Chi_Minh.
-import type { EventStatus, TierName } from "./index";
+import type { EventStatus, Tier } from "./index";
 
 export type Granularity = "DAY" | "MONTH";
 
@@ -23,7 +23,8 @@ export interface AnalyticsSeriesPoint extends AnalyticsMetrics {
 }
 
 export interface TicketTypeMetrics {
-  ticketTypeName: TierName;
+  /** Gom theo hạng vé trên mọi sự kiện, không theo tên khu tự do. */
+  ticketTier: Tier;
   ticketsSold: number;
   netRevenue: number;
 }

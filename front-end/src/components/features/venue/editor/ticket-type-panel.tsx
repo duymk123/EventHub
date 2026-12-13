@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import type { SeatingMode, TicketType } from "@/types";
+import type { SeatingMode, TicketType, Tier } from "@/types";
 import { money } from "@/lib/utils";
+import { TIER_DEFAULT_COLOR, TIER_LABEL, TIERS } from "@/lib/tiers";
 
 const SWATCHES = ["#f59e0b", "#7c3aed", "#3b82f6", "#10b981", "#ec4899", "#ef4444", "#06b6d4", "#6366f1"];
 
@@ -18,15 +19,22 @@ export function TicketTypePanel({
   ticketTypes: TicketType[];
   highlightedId: string | null;
   onHighlight: (id: string | null) => void;
-  onCreate: (input: { name: string; price: number; color: string; seatingMode: SeatingMode }) => Promise<void> | void;
-  onUpdate: (id: string, patch: { name?: string; price?: number; color?: string }) => Promise<void> | void;
+  onCreate: (input: {
+    name: string;
+    tier: Tier;
+    price: number;
+    color: string;
+    seatingMode: SeatingMode;
+  }) => Promise<void> | void;
+  onUpdate: (id: string, patch: { name?: string; tier?: Tier; price?: number; color?: string }) => Promise<void> | void;
   onDelete: (id: string) => Promise<void> | void;
   busy: boolean;
 }) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
+  const [tier, setTier] = useState<Tier>("STANDARD");
   const [price, setPrice] = useState("1000000");
-  const [color, setColor] = useState(SWATCHES[0]);
+  const [color, setColor] = useState(TIER_DEFAULT_COLOR.STANDARD);
   const [seatingMode, setSeatingMode] = useState<SeatingMode>("ASSIGNED");
 
   async function submitNew(e: React.FormEvent) {
@@ -34,6 +42,7 @@ export function TicketTypePanel({
     if (!name.trim()) return;
     await onCreate({
       name: name.trim(),
+      tier,
       price: Math.max(0, Number(price) || 0),
       color,
       seatingMode,
@@ -61,13 +70,31 @@ export function TicketTypePanel({
         <form onSubmit={submitNew} className="mb-3 space-y-2 rounded-lg border border-[#e5e5ec] bg-white p-2.5 shadow-xs">
           <input
             type="text"
-            placeholder="Tên hạng vé (vd: Khán đài A, GA Pit...)"
+            placeholder="Tên khu (vd: Khán đài A, GA Pit...)"
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={100}
             required
             className="w-full rounded-md border border-[#e5e5ec] bg-white px-2.5 py-1.5 text-xs text-[#16161d] outline-none focus:border-[#7c3aed]"
           />
+          <label className="flex items-center gap-2 text-[11px] text-[#5f5f6e]">
+            <span className="shrink-0 font-semibold">Hạng vé</span>
+            <select
+              value={tier}
+              onChange={(e) => {
+                const next = e.target.value as Tier;
+                setTier(next);
+                setColor(TIER_DEFAULT_COLOR[next]);
+              }}
+              className="w-full rounded-md border border-[#e5e5ec] bg-white px-2 py-1.5 text-xs text-[#16161d] outline-none"
+            >
+              {TIERS.map((t) => (
+                <option key={t} value={t}>
+                  {TIER_LABEL[t]}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="grid grid-cols-2 gap-2">
             <input
               type="number"
@@ -135,6 +162,21 @@ export function TicketTypePanel({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
                   <span className="truncate text-xs font-semibold text-[#16161d]">{t.name}</span>
+                  <select
+                    aria-label={`Hạng vé của khu ${t.name}`}
+                    title="Hạng vé dùng để lọc và báo cáo"
+                    value={t.tier}
+                    disabled={busy}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => void onUpdate(t.id, { tier: e.target.value as Tier })}
+                    className="rounded bg-[#7c3aed]/10 px-1 py-0.5 text-[9px] font-semibold text-[#7c3aed] outline-none"
+                  >
+                    {TIERS.map((x) => (
+                      <option key={x} value={x}>
+                        {TIER_LABEL[x]}
+                      </option>
+                    ))}
+                  </select>
                   <span className="rounded bg-[#f1f1f5] px-1.5 py-0.5 text-[9px] font-semibold text-[#5f5f6e]">
                     {t.seatingMode === "GA" ? "GA" : "Ghế"}
                   </span>

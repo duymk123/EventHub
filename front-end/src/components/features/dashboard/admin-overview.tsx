@@ -43,7 +43,7 @@ const TIER_COLOR: Record<string, string> = {
   PREMIUM: "var(--viz-series-2)",
   VIP: "var(--viz-series-3)",
 };
-// Tên khu vé giờ do organizer tự đặt (venue layout): tên lạ thì xoay vòng theo thứ tự.
+// Analytics gom theo hạng (ticketTier); giá trị lạ thì xoay vòng theo thứ tự.
 const SERIES_COLORS = ["var(--viz-series-1)", "var(--viz-series-2)", "var(--viz-series-3)"];
 const tierColor = (name: string, index: number) =>
   TIER_COLOR[name] ?? SERIES_COLORS[index % SERIES_COLORS.length];
@@ -186,10 +186,10 @@ export function AdminOverview() {
     sold: p.ticketsSold,
   }));
   const tiers = (overview.data?.byTicketType ?? []).map((t, i) => ({
-    key: t.ticketTypeName,
-    label: t.ticketTypeName,
+    key: t.ticketTier,
+    label: t.ticketTier,
     value: t.ticketsSold,
-    color: tierColor(t.ticketTypeName, i),
+    color: tierColor(t.ticketTier, i),
     revenue: t.netRevenue,
   }));
   const top = [...revenueRows]

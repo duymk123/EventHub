@@ -1,6 +1,6 @@
 // Kiểu dữ liệu đúng như response/request của backend (docs/api/*-openapi.yaml). UUID và thời gian là string,
 // tiền (BigDecimal) là number. Giao diện không dùng trực tiếp các kiểu này mà qua lib/api/adapters.ts.
-import type { EventStatus, OrderStatus, Role, TicketStatus, TierName } from ".";
+import type { EventStatus, OrderStatus, Role, TicketStatus, Tier, TierName } from ".";
 
 /** Page của Spring Data (serialization-mode via-dto): Event, Order, Notification, Analytics. */
 export interface SpringPage<T> {
@@ -87,6 +87,8 @@ export interface TicketTypeDto {
   id: string;
   eventId: string;
   name: TierName;
+  /** Server cũ chưa có tier thì client suy ra từ name. */
+  tier?: Tier;
   price: number;
   rowCount: number;
   seatsPerRow: number;
@@ -187,6 +189,7 @@ export interface TicketDto {
   eventId: string;
   ticketTypeId: string;
   ticketTypeName: TierName;
+  ticketTier?: Tier;
   seatId: string;
   seatLabel: string;
   holderName: string | null;
@@ -235,6 +238,7 @@ export interface OrderHolderDto {
 export interface OrderItemDto {
   ticketTypeId: string;
   ticketTypeName: TierName;
+  ticketTier?: Tier;
   quantity: number;
   unitPrice: number;
   lineTotal: number;
@@ -344,7 +348,7 @@ export interface AnalyticsOverviewDto {
   previousTo: string;
   previousTotals: AnalyticsMetricsDto;
   series: AnalyticsSeriesPointDto[];
-  byTicketType: { ticketTypeName: TierName; ticketsSold: number; netRevenue: number }[];
+  byTicketType: { ticketTier: Tier; ticketsSold: number; netRevenue: number }[];
 }
 export interface EventAnalyticsRowDto {
   eventId: string;
@@ -371,7 +375,7 @@ export interface SalesReportDto {
   totalTicketsSold: number;
   totalTicketsRefunded: number;
   daily: { date: string; revenue: number; refundedAmount: number; netRevenue: number; ticketsSold: number; ticketsRefunded: number }[];
-  byTicketType: { ticketTypeId: string; ticketTypeName: string; revenue: number; refundedAmount: number; netRevenue: number; ticketsSold: number; ticketsRefunded: number }[];
+  byTicketType: { ticketTypeId: string; ticketTypeName: string; ticketTier?: Tier; revenue: number; refundedAmount: number; netRevenue: number; ticketsSold: number; ticketsRefunded: number }[];
 }
 export interface AttendanceDto {
   eventId: string;

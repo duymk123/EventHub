@@ -708,7 +708,14 @@ components:
           maxLength: 36
         ticketTypeName:
           type: string
-          example: VIP
+          example: Khán đài C & D
+        ticketTier:
+          type: string
+          enum:
+          - VIP
+          - PREMIUM
+          - STANDARD
+          description: Hạng vé snapshot lúc mua.
         quantity:
           type: integer
         unitPrice:

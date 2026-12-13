@@ -1,6 +1,7 @@
 package com.eventhub.ticket.controller;
 
 import com.eventhub.ticket.common.Actor;
+import com.eventhub.ticket.common.TicketTier;
 import com.eventhub.ticket.dto.request.CreateTicketTypesRequest;
 import com.eventhub.ticket.dto.request.UpdateTicketTypeRequest;
 import com.eventhub.ticket.dto.response.SeatMapResponse;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -59,8 +61,10 @@ public class TicketTypeController {
         return ticketTypeService.getSeatMap(id);
     }
 
+    /** ?tier=VIP|PREMIUM|STANDARD để chỉ lấy các khu thuộc một hạng (tên khu tự do nên không lọc theo name). */
     @GetMapping("/events/{eventId}/ticket-types")
-    public List<TicketTypeResponse> listByEvent(@AuthenticationPrincipal Actor actor, @PathVariable UUID eventId) {
-        return ticketTypeService.listTypes(eventId, actor);
+    public List<TicketTypeResponse> listByEvent(@AuthenticationPrincipal Actor actor, @PathVariable UUID eventId,
+                                                @RequestParam(required = false) TicketTier tier) {
+        return ticketTypeService.listTypes(eventId, actor, tier);
     }
 }

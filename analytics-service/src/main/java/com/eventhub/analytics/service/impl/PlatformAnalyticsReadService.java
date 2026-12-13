@@ -91,7 +91,7 @@ public class PlatformAnalyticsReadService {
 
         return new AnalyticsOverviewResponse(from.toString(), to.toString(), granularity, eventId, totals,
                 previousFrom.toString(), previousTo.toString(), previousTotals, series,
-                byTicketType(none ? List.of() : queries.byTicketTypeName(from, to, scope)));
+                byTicketType(none ? List.of() : queries.byTicketTier(from, to, scope)));
     }
 
     /**
@@ -144,10 +144,10 @@ public class PlatformAnalyticsReadService {
     }
 
     private static List<TicketTypeTotals> byTicketType(List<TicketTypeRow> rows) {
-        Map<String, TicketTypeTotals> byName = new LinkedHashMap<>();
+        Map<String, TicketTypeTotals> byTier = new LinkedHashMap<>();
         for (TicketTypeRow row : rows) {
-            byName.put(row.name(), new TicketTypeTotals(row.name(), row.validTickets(), row.netRevenue()));
+            byTier.put(row.tier(), new TicketTypeTotals(row.tier(), row.validTickets(), row.netRevenue()));
         }
-        return new ArrayList<>(byName.values());
+        return new ArrayList<>(byTier.values());
     }
 }

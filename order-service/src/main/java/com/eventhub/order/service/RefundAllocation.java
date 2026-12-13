@@ -20,7 +20,8 @@ public final class RefundAllocation {
     public static final BigDecimal RATE = new BigDecimal("0.70");
     private static final BigDecimal CENT = new BigDecimal("0.01");
 
-    public record Line(UUID ticketTypeId, String ticketTypeName, int quantity, BigDecimal refundedAmount) {
+    public record Line(UUID ticketTypeId, String ticketTypeName, String ticketTier, int quantity,
+                       BigDecimal refundedAmount) {
     }
 
     private RefundAllocation() {
@@ -53,6 +54,6 @@ public final class RefundAllocation {
             base.put(item, base.get(item).add(CENT));
         }
         return sorted.stream().map(item -> new Line(item.getTicketTypeId(), item.getTicketTypeName(),
-                item.getQuantity(), base.get(item))).toList();
+                item.getTicketTier(), item.getQuantity(), base.get(item))).toList();
     }
 }
