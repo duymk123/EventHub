@@ -20,9 +20,9 @@ import { RoleGuard } from "../shared";
 import { cn } from "@/lib/utils";
 const organizerNav = [
   { href: "/organizer", name: "Tổng quan", Icon: LayoutDashboard },
+  { href: "/organizer/analytics", name: "Phân tích", Icon: BarChart3 },
   { href: "/organizer/events", name: "Sự kiện của tôi", Icon: CalendarDays },
   { href: "/organizer/attendees", name: "Người tham dự", Icon: Users },
-  { href: "/organizer/reports", name: "Báo cáo doanh thu", Icon: BarChart3 },
   { href: "/organizer/checkin", name: "Kiểm soát vé", Icon: ScanLine },
 ];
 const adminNav = [

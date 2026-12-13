@@ -28,6 +28,7 @@ import type {
 } from "@/types/analytics";
 import { DataBoundary, Empty, PageTitle, Pagination, Status } from "../shared";
 import { downloadCsv } from "./overview";
+import { tierLabel } from "./overview-charts";
 
 const SERIES = {
   revenue: "var(--viz-revenue)",
@@ -68,7 +69,8 @@ function periodLabel(period: string, g: Granularity, long = false) {
   return long ? `${d}/${m}/${y}` : `${d}/${m}`;
 }
 
-export function AnalyticsAdmin() {
+/** Trang Phân tích: ADMIN xem toàn hệ thống, ORGANIZER chỉ sự kiện của mình (Analytics tự lọc theo token). */
+export function AnalyticsAdmin({ organizer = false }: { organizer?: boolean }) {
   const [preset, setPreset] = useState<RangePreset>("12m");
   const [granularity, setGranularity] = useState<Granularity>("MONTH");
   const [eventId, setEventId] = useState<string | null>(null);
@@ -84,7 +86,11 @@ export function AnalyticsAdmin() {
     <>
       <PageTitle
         title="Phân tích & thống kê"
-        description="Doanh thu, vé bán ra và khán giả tham gia trên toàn hệ thống — theo sự kiện, theo tháng và theo ngày."
+        description={
+          organizer
+            ? "Doanh thu, vé bán ra và khán giả tham gia các sự kiện của bạn — theo sự kiện, theo tháng và theo ngày."
+            : "Doanh thu, vé bán ra và khán giả tham gia trên toàn hệ thống — theo sự kiện, theo tháng và theo ngày."
+        }
         action={
           data && (
             <Button
@@ -494,7 +500,7 @@ function TierBreakdown({
           <div>
             <span>
               <i style={{ background: (TIER_COLOR as Record<string, string>)[t.ticketTier] ?? "var(--viz-series-1)" }} />
-              {t.ticketTier}
+              {tierLabel(t.ticketTier)}
             </span>
             <b>
               {count(t.ticketsSold)} vé{" "}
