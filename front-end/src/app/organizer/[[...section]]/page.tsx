@@ -1,7 +1,8 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Workspace } from "@/components/features/dashboard/workspace";
 import { Overview } from "@/components/features/dashboard/overview";
+import { AnalyticsAdmin } from "@/components/features/dashboard/analytics";
 import {
   OrganizerEvents,
   EventEditor,
@@ -15,11 +16,13 @@ export default async function OrganizerPage({
 }) {
   const { section = [] } = await params;
   const path = section.join("/");
+  // "Báo cáo doanh thu" cũ đã gộp vào trang Phân tích.
+  if (path === "reports") redirect("/organizer/analytics");
   const page =
     path === "" ? (
       <Overview />
-    ) : path === "reports" ? (
-      <Overview reports />
+    ) : path === "analytics" ? (
+      <AnalyticsAdmin organizer />
     ) : path === "events" ? (
       <OrganizerEvents />
     ) : path === "events/new" ? (
