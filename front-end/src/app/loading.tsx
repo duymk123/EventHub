@@ -1,9 +1,9 @@
-import { ScanLoading } from "@/components/ui/scan-loading";
+import { TicketLoading } from "@/components/ui/ticket-loading";
 
 export default function Loading() {
   return (
     <div className="route-loading container" aria-busy="true">
-      <ScanLoading />
+      <TicketLoading />
       <div className="route-loading-content" aria-hidden="true">
         <div className="skeleton h-16! w-1/2 mb-10" />
         <div className="skeleton h-5! w-1/3 mb-8" />

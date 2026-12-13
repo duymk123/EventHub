@@ -18,7 +18,7 @@ import {
   Mail,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ScanLoading } from "@/components/ui/scan-loading";
+import { TicketLoading } from "@/components/ui/ticket-loading";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -80,9 +80,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <>
       {navigationPending && (
         <div className="navigation-loading-overlay">
-          <div className="navigation-loading-panel">
-            <ScanLoading label="Đang chuyển trang" />
-          </div>
+          <TicketLoading label="Đang chuyển trang" />
         </div>
       )}
       <a href="#main" className="skip-link">
