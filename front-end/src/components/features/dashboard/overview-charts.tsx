@@ -1,12 +1,47 @@
 "use client";
 // Khung ô biểu đồ dùng chung cho trang Tổng quan của Admin và Ban tổ chức:
 // ô có tiêu đề + xuất XLSX/PDF, donut kèm bảng, cột ngang, cột dọc. Không gọi API.
-import { useRef, type ReactNode } from "react";
+// Hiệu ứng (cột mọc, donut vẽ dần, ô hiện lần lượt) nằm trong dashboard.css, tắt khi prefers-reduced-motion.
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { downloadXlsx, printElement, type Sheet } from "@/lib/xlsx";
 import type { EventStatus } from "@/types";
+
+/**
+ * Số chạy từ giá trị đang hiện tới `value` (ease-out ~0,9 giây). Chỉ để hiển thị:
+ * số cuối luôn đúng bằng `value`; người dùng chọn giảm chuyển động thì nhảy thẳng tới giá trị.
+ */
+export function CountUp({
+  value,
+  format,
+  duration = 900,
+}: {
+  value: number;
+  format: (n: number) => string;
+  duration?: number;
+}) {
+  const [shown, setShown] = useState(0);
+  const current = useRef(0);
+  useEffect(() => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const start = current.current;
+    const total = reduce ? 0 : duration;
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (t: number) => {
+      const p = total ? Math.min(1, (t - t0) / total) : 1;
+      const next = p < 1 ? Math.round(start + (value - start) * (1 - (1 - p) ** 3)) : value;
+      current.current = next;
+      setShown(next);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, duration]);
+  return <>{format(shown)}</>;
+}
 
 export const STATUSES: EventStatus[] = [
   "PUBLISHED",
@@ -213,7 +248,7 @@ export function DonutWithTable({
             return seg;
           })}
         <text x="100" y="98" textAnchor="middle" className="ao-donut-total">
-          {count(total)}
+          <CountUp value={total} format={count} />
         </text>
         <text x="100" y="120" textAnchor="middle" className="ao-donut-unit">
           {unit}
@@ -268,14 +303,18 @@ export function HBarChart({
             <span key={v} style={{ left: `${(v / max) * 100}%` }} />
           ))}
         </div>
-        {items.map((i) => (
+        {items.map((i, idx) => (
           <div className="ao-hbar-row" key={i.label}>
             <span className="ao-hbar-label" title={i.label}>
               {i.label}
             </span>
             <div className="ao-hbar-track">
               <span
-                style={{ width: `${(i.value / max) * 100}%`, background: color }}
+                style={{
+                  width: `${(i.value / max) * 100}%`,
+                  background: color,
+                  animationDelay: `${idx * 60}ms`,
+                }}
                 title={`${i.label}: ${format(i.value)}`}
               >
                 <em>{format(i.value)}</em>
@@ -328,10 +367,14 @@ export function VBarChart({
               <span key={v} style={{ bottom: `${(v / max) * 100}%` }} />
             ))}
           </div>
-          {items.map((i) => (
+          {items.map((i, idx) => (
             <div className="ao-vbar-col" key={i.label} tabIndex={0} aria-label={`${i.label}: ${format(i.value)}`}>
               <span
-                style={{ height: `${(i.value / max) * 100}%`, background: color }}
+                style={{
+                  height: `${(i.value / max) * 100}%`,
+                  background: color,
+                  animationDelay: `${Math.min(idx, 24) * 30}ms`,
+                }}
                 title={`${i.label}: ${format(i.value)}`}
               />
               <em>{format(i.value)}</em>

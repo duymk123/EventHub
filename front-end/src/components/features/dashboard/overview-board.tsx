@@ -2,7 +2,7 @@
 // Trang Tổng quan dạng bảng thống kê, dùng chung cho Admin và Ban tổ chức:
 // bộ lọc + KPI + các ô biểu đồ, mỗi ô xuất XLSX/PDF. Phạm vi số liệu do API quyết định:
 // /analytics/** trả mọi sự kiện cho ADMIN và chỉ sự kiện của mình cho ORGANIZER.
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import type { EventAnalyticsRowDto } from "@/types/api";
 import { PageTitle } from "../shared";
 import {
   ChartPanel,
+  CountUp,
   DonutWithTable,
   ExportButtons,
   HBarChart,
@@ -47,8 +48,12 @@ export interface PanelState {
 }
 export interface Kpi {
   label: string;
-  value: string;
+  value: number;
+  /** Mặc định đếm số nguyên kiểu vi-VN. */
+  format?: (n: number) => string;
   href?: string;
+  /** Màu nhấn của ô (viền trên), mặc định màu thương hiệu. */
+  accent?: string;
 }
 /** Phần riêng của từng vai trò: một ô KPI và ô biểu đồ cuối (1g). */
 export interface BoardExtra {
@@ -188,13 +193,13 @@ export function OverviewBoard({
   const own = extra({ rows: revenueRows, rangeText, state: analyticsEventsState });
 
   const kpis: Kpi[] = [
-    { label: "Tổng số sự kiện", value: count(filtered.length) },
-    { label: "Đang mở bán", value: count(statusCount("PUBLISHED")) },
-    { label: "Chờ duyệt", value: count(statusCount("SUBMITTED")), href: pendingHref },
-    { label: "Bị từ chối", value: count(statusCount("REJECTED")) },
+    { label: "Tổng số sự kiện", value: filtered.length, accent: "var(--viz-series-1)" },
+    { label: "Đang mở bán", value: statusCount("PUBLISHED"), accent: "var(--viz-ok)" },
+    { label: "Chờ duyệt", value: statusCount("SUBMITTED"), href: pendingHref, accent: "var(--viz-warn)" },
+    { label: "Bị từ chối", value: statusCount("REJECTED"), accent: "var(--viz-bad)" },
     own.kpi,
-    { label: "Vé bán ra", value: count(ticketsSold) },
-    { label: "Doanh thu thuần", value: compactMoney(netRevenue) },
+    { label: "Vé bán ra", value: ticketsSold, accent: "var(--viz-series-3)" },
+    { label: "Doanh thu thuần", value: netRevenue, format: compactMoney, accent: "var(--viz-revenue)" },
   ];
 
   const sheets = {
@@ -251,7 +256,7 @@ export function OverviewBoard({
           rows: [
             ["Chỉ số", "Giá trị"],
             ["Khoảng số liệu giao dịch", rangeText],
-            ...kpis.map((k): Cell[] => [k.label, k.value]),
+            ...kpis.map((k): Cell[] => [k.label, (k.format ?? count)(k.value)]),
           ],
         },
         ...Object.values(sheets),
@@ -361,10 +366,17 @@ export function OverviewBoard({
       </form>
 
       <div className="ao-kpis">
-        {kpis.map((k) => {
+        {kpis.map((k, i) => {
+          const format = k.format ?? count;
+          const style = {
+            "--accent": k.accent ?? "var(--primary)",
+            animationDelay: `${i * 50}ms`,
+          } as CSSProperties;
           const body = (
             <>
-              <strong>{events.isLoading ? "…" : k.value}</strong>
+              <strong>
+                {events.isLoading ? "…" : <CountUp value={k.value} format={format} />}
+              </strong>
               <span>{k.label}</span>
             </>
           );
@@ -373,12 +385,13 @@ export function OverviewBoard({
               key={k.label}
               href={k.href}
               className="ao-kpi ao-kpi-link"
-              aria-label={`${k.label}: ${k.value}`}
+              style={style}
+              aria-label={`${k.label}: ${format(k.value)}`}
             >
               {body}
             </Link>
           ) : (
-            <div key={k.label} className="ao-kpi">
+            <div key={k.label} className="ao-kpi" style={style}>
               {body}
             </div>
           );

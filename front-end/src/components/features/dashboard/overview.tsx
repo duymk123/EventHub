@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useOrganizerEvents, useSession } from "@/hooks/use-api";
 import { AdminOverview } from "./admin-overview";
 import { OverviewBoard } from "./overview-board";
-import { ChartPanel, HBarChart, count } from "./overview-charts";
+import { ChartPanel, HBarChart } from "./overview-charts";
 
 export function downloadCsv(rows: string[][], filename: string) {
   const safe = (v: string) =>
@@ -70,7 +70,8 @@ function OrganizerOverview() {
         return {
           kpi: {
             label: "Khán giả check-in",
-            value: count(rows.reduce((s, r) => s + r.attendees, 0)),
+            value: rows.reduce((s, r) => s + r.attendees, 0),
+            accent: "var(--viz-series-2)",
           },
           sheet,
           panel: (

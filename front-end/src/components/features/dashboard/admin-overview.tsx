@@ -38,8 +38,9 @@ export function AdminOverview() {
       extra={() => ({
         kpi: {
           label: "Yêu cầu hoàn tiền",
-          value: count(refunds.data?.length ?? 0),
+          value: refunds.data?.length ?? 0,
           href: "/admin/refunds",
+          accent: "var(--viz-series-2)",
         },
         sheet: usersSheet,
         panel: (

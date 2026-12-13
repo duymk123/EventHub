@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import {
   Download,
   Wallet,
@@ -10,6 +10,10 @@ import {
   TrendingDown,
   X,
   ArrowDownUp,
+  Trophy,
+  CalendarRange,
+  Receipt,
+  Percent,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn, dateLabel, money } from "@/lib/utils";
@@ -28,7 +32,7 @@ import type {
 } from "@/types/analytics";
 import { DataBoundary, Empty, PageTitle, Pagination, Status } from "../shared";
 import { downloadCsv } from "./overview";
-import { tierLabel } from "./overview-charts";
+import { CountUp, tierLabel } from "./overview-charts";
 
 const SERIES = {
   revenue: "var(--viz-revenue)",
@@ -202,7 +206,8 @@ export function AnalyticsAdmin({ organizer = false }: { organizer?: boolean }) {
           </div>
         ) : (
           <>
-            <Kpis data={data.overview} />
+            <RevenueHero data={data.overview} granularity={granularity} />
+            <Insights data={data.overview} granularity={granularity} />
             <div className="dashboard-charts">
               <section className="panel analytics-main-chart">
                 <div className="section-heading">
@@ -287,83 +292,202 @@ export function AnalyticsAdmin({ organizer = false }: { organizer?: boolean }) {
   );
 }
 
-function Kpis({
+/** Thay đổi so với kỳ liền trước cùng độ dài; invert = giảm mới là tốt (hoàn tiền). */
+function Delta({ cur, prev, invert = false }: { cur: number; prev: number; invert?: boolean }) {
+  if (!prev)
+    return <span className="delta-pill neutral">Kỳ trước chưa có dữ liệu</span>;
+  const delta = (cur - prev) / prev;
+  const good = invert ? delta <= 0 : delta >= 0;
+  return (
+    <span className={cn("delta-pill", good ? "up" : "down")}>
+      {delta >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+      {delta >= 0 ? "+" : ""}
+      {pct(delta)} so với kỳ trước
+    </span>
+  );
+}
+
+/** Đường doanh thu thuần thu nhỏ trong thẻ nổi bật, vẽ dần khi hiện ra. */
+function Sparkline({ values }: { values: number[] }) {
+  if (values.length < 2 || !values.some(Boolean)) return null;
+  const max = Math.max(...values) || 1;
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * 100, 36 - (v / max) * 32]);
+  const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`).join(" ");
+  return (
+    <svg className="rev-spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden>
+      <defs>
+        <linearGradient id="rev-spark-fill" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stopColor="#fff" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path className="rev-spark-area" d={`${line} L100 40 L0 40 Z`} fill="url(#rev-spark-fill)" />
+      <path
+        className="rev-spark-line"
+        d={line}
+        pathLength={1}
+        fill="none"
+        stroke="#fff"
+        strokeWidth="1.6"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
+
+function RevenueHero({
   data,
+  granularity,
 }: {
   data: PlatformAnalytics["overview"];
+  granularity: Granularity;
 }) {
-  const { totals: t, previousTotals: p } = data;
+  const { totals: t, previousTotals: p, series } = data;
+  const netShare = t.grossRevenue ? Math.max(0, t.netRevenue / t.grossRevenue) : 0;
   const cards = [
     {
-      label: "Doanh thu thuần",
-      value: money(t.netRevenue),
-      caption: `Gộp ${money(t.grossRevenue)}`,
-      Icon: Wallet,
-      cur: t.netRevenue,
-      prev: p.netRevenue,
-    },
-    {
       label: "Vé bán ra",
-      value: count(t.ticketsSold),
+      value: t.ticketsSold,
+      format: count,
       caption: `${count(t.ticketsSold - t.ticketsRefunded)} vé hợp lệ`,
       Icon: Ticket,
-      cur: t.ticketsSold,
+      tone: "var(--viz-series-1)",
       prev: p.ticketsSold,
     },
     {
       label: "Khán giả tham gia",
-      value: count(t.attendees),
+      value: t.attendees,
+      format: count,
       caption: "Vé đã check-in tại cổng",
       Icon: Users,
-      cur: t.attendees,
+      tone: "var(--viz-series-2)",
       prev: p.attendees,
     },
     {
       label: "Hoàn tiền",
-      value: money(t.refundedAmount),
+      value: t.refundedAmount,
+      format: money,
       caption: `${count(t.ticketsRefunded)} vé đã hoàn`,
       Icon: RotateCcw,
-      cur: t.refundedAmount,
+      tone: "var(--viz-bad)",
       prev: p.refundedAmount,
       invert: true,
     },
   ];
   return (
-    <div className="metric-grid">
-      {cards.map(({ label, value, caption, Icon, cur, prev, invert }) => {
-        const delta = prev ? (cur - prev) / prev : null;
-        const good = delta !== null && (invert ? delta <= 0 : delta >= 0);
-        return (
-          <div className="metric-card" key={label}>
-            <div>
-              <span>{label}</span>
-              <Icon size={17} />
-            </div>
-            <strong>{value}</strong>
-            <p>{caption}</p>
-            <p
-              className={cn(
-                "metric-delta",
-                delta !== null && (good ? "up" : "down"),
-              )}
-            >
-              {delta === null ? (
-                "Kỳ trước chưa có dữ liệu"
-              ) : (
-                <>
-                  {delta >= 0 ? (
-                    <TrendingUp size={12} />
-                  ) : (
-                    <TrendingDown size={12} />
-                  )}
-                  {delta >= 0 ? "+" : ""}
-                  {pct(delta)} so với kỳ trước
-                </>
-              )}
-            </p>
+    <div className="rev-top">
+      <section className="rev-hero" aria-label="Doanh thu thuần">
+        <div className="rev-hero-head">
+          <span className="rev-hero-icon">
+            <Wallet size={18} />
+          </span>
+          <span>Doanh thu thuần</span>
+        </div>
+        <strong className="rev-hero-value">
+          <CountUp value={t.netRevenue} format={money} duration={1100} />
+        </strong>
+        <Delta cur={t.netRevenue} prev={p.netRevenue} />
+        <Sparkline values={series.map((s) => s.netRevenue)} />
+        <div className="rev-split" aria-hidden>
+          <span style={{ width: `${netShare * 100}%` }} />
+        </div>
+        <dl className="rev-split-legend">
+          <div>
+            <dt>Doanh thu gộp</dt>
+            <dd>{money(t.grossRevenue)}</dd>
           </div>
-        );
-      })}
+          <div>
+            <dt>Đã hoàn</dt>
+            <dd>{money(t.refundedAmount)}</dd>
+          </div>
+          <div>
+            <dt>Giữ lại</dt>
+            <dd>{pct(netShare)}</dd>
+          </div>
+        </dl>
+        <small className="rev-hero-foot">
+          {series.length} {granularity === "MONTH" ? "tháng" : "ngày"} · ghi nhận theo ngày thanh
+          toán / ngày hoàn
+        </small>
+      </section>
+      {cards.map(({ label, value, format, caption, Icon, tone, prev, invert }, i) => (
+        <div
+          className="metric-card rev-card"
+          key={label}
+          style={{ "--tone": tone, animationDelay: `${(i + 1) * 70}ms` } as CSSProperties}
+        >
+          <div>
+            <span>{label}</span>
+            <span className="rev-card-icon">
+              <Icon size={16} />
+            </span>
+          </div>
+          <strong>
+            <CountUp value={value} format={format} />
+          </strong>
+          <p>{caption}</p>
+          <Delta cur={value} prev={prev} invert={invert} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Vài con số rút ra từ chuỗi theo kỳ, đọc nhanh không cần nhìn biểu đồ. */
+function Insights({
+  data,
+  granularity,
+}: {
+  data: PlatformAnalytics["overview"];
+  granularity: Granularity;
+}) {
+  const { totals: t, series } = data;
+  if (!t.grossRevenue && !t.ticketsSold) return null;
+  const unit = granularity === "MONTH" ? "tháng" : "ngày";
+  const peak = series.reduce<AnalyticsSeriesPoint | null>(
+    (best, s) => (!best || s.netRevenue > best.netRevenue ? s : best),
+    null,
+  );
+  const items = [
+    {
+      Icon: Trophy,
+      label: `${unit[0].toUpperCase()}${unit.slice(1)} cao nhất`,
+      value: peak && peak.netRevenue > 0 ? periodLabel(peak.period, granularity, true) : "—",
+      sub: peak && peak.netRevenue > 0 ? money(peak.netRevenue) : "",
+    },
+    {
+      Icon: CalendarRange,
+      label: `Trung bình mỗi ${unit}`,
+      value: money(series.length ? t.netRevenue / series.length : 0),
+      sub: `${count(series.filter((s) => s.ticketsSold).length)}/${series.length} ${unit} có bán vé`,
+    },
+    {
+      Icon: Receipt,
+      label: "Giá vé bình quân",
+      value: money(t.ticketsSold ? t.grossRevenue / t.ticketsSold : 0),
+      sub: "Doanh thu gộp / vé bán",
+    },
+    {
+      Icon: Percent,
+      label: "Tỉ lệ hoàn tiền",
+      value: pct(t.grossRevenue ? t.refundedAmount / t.grossRevenue : 0),
+      sub: `${count(t.ticketsRefunded)} / ${count(t.ticketsSold)} vé`,
+    },
+  ];
+  return (
+    <div className="rev-insights">
+      {items.map(({ Icon, label, value, sub }, i) => (
+        <div key={label} style={{ animationDelay: `${200 + i * 60}ms` }}>
+          <span className="rev-insight-icon">
+            <Icon size={16} />
+          </span>
+          <p>
+            <small>{label}</small>
+            <b>{value}</b>
+            {sub && <em>{sub}</em>}
+          </p>
+        </div>
+      ))}
     </div>
   );
 }
@@ -394,6 +518,9 @@ function BarChart({
   );
   const step = Math.ceil(points.length / 12);
   const active = hover === null ? null : points[hover];
+  // Đánh dấu kỳ cao nhất của chuỗi đầu tiên (chuỗi chính của biểu đồ).
+  const lead = points.map((p) => series[0].value(p));
+  const peak = lead.indexOf(Math.max(...lead));
   const all = points.every((p) => series.every((s) => !s.value(p)));
   if (all)
     return (
@@ -434,14 +561,25 @@ function BarChart({
               onFocus={() => setHover(i)}
               onBlur={() => setHover(null)}
             >
+              {i === peak && lead[peak] > 0 && hover === null && (
+                <b
+                  className="viz-peak"
+                  style={{ bottom: `calc(${(lead[peak] / max) * 100}% + 6px)` }}
+                >
+                  {axis(lead[peak])}
+                </b>
+              )}
               <div className="viz-bars">
                 {series.map((s) => (
                   <span
                     key={s.name}
-                    style={{
-                      background: s.color,
-                      height: `${(s.value(p) / max) * 100}%`,
-                    }}
+                    style={
+                      {
+                        "--bar": s.color,
+                        height: `${(s.value(p) / max) * 100}%`,
+                        animationDelay: `${Math.min(i, 31) * 25}ms`,
+                      } as CSSProperties
+                    }
                   />
                 ))}
               </div>
@@ -493,10 +631,17 @@ function TierBreakdown({
   const total = items.reduce((s, t) => s + t.ticketsSold, 0);
   if (!total)
     return <p className="muted text-sm py-8 text-center">Chưa có vé bán ra.</p>;
+  const revenue = items.reduce((s, t) => s + t.netRevenue, 0);
   return (
     <div className="tier-bars">
-      {items.map((t) => (
-        <div key={t.ticketTier}>
+      <div className="tier-total-row">
+        <strong>
+          <CountUp value={total} format={count} />
+        </strong>
+        <span>vé hợp lệ · {money(revenue)}</span>
+      </div>
+      {items.map((t, i) => (
+        <div key={t.ticketTier} style={{ "--d": `${150 + i * 90}ms` } as CSSProperties}>
           <div>
             <span>
               <i style={{ background: (TIER_COLOR as Record<string, string>)[t.ticketTier] ?? "var(--viz-series-1)" }} />
@@ -536,6 +681,7 @@ function EventTable({
   const [sort, setSort] = useState<EventAnalyticsSort>("netRevenue");
   const [requestedPage, setPage] = useState(0);
   const sorted = [...rows].sort((a, b) => b[sort] - a[sort]);
+  const totalNet = rows.reduce((s, r) => s + Math.max(0, r.netRevenue), 0);
   const page = Math.min(
     requestedPage,
     Math.max(0, Math.ceil(sorted.length / 8) - 1),
@@ -556,7 +702,7 @@ function EventTable({
     </th>
   );
   return (
-    <section className="panel mt-6">
+    <section className="panel mt-6 dash-rise">
       <div className="section-heading">
         <div>
           <h2>Thống kê theo sự kiện</h2>
@@ -623,15 +769,25 @@ function EventTable({
                 </tr>
               </thead>
               <tbody>
-                {sorted.slice(page * 8, (page + 1) * 8).map((r) => {
+                {sorted.slice(page * 8, (page + 1) * 8).map((r, idx) => {
                   const valid = r.validTicketsLifetime;
                   const held = r.startTime.slice(0, 10) <= now;
+                  const rank = page * 8 + idx + 1;
+                  const fill = valid / Math.max(1, r.capacity);
                   return (
                     <tr
                       key={r.eventId}
                       className={cn(selected === r.eventId && "row-selected")}
+                      style={{ animationDelay: `${idx * 40}ms` }}
                     >
-                      <td>
+                      <td className="event-cell">
+                        <span
+                          className={cn("rank-badge", rank <= 3 && `rank-${rank}`)}
+                          aria-label={`Hạng ${rank}`}
+                        >
+                          {rank}
+                        </span>
+                        <div>
                         <button
                           type="button"
                           className="row-link truncate-cell"
@@ -644,25 +800,38 @@ function EventTable({
                         <span className="sub">
                           {dateLabel(r.startTime, true)}
                         </span>
+                        </div>
                       </td>
                       <td>
                         <Status value={r.status} />
                       </td>
                       <td>
                         <strong>{money(r.netRevenue)}</strong>
-                        <span className="sub">Gộp {money(r.grossRevenue)}</span>
+                        <span className="share-track" aria-hidden>
+                          <span
+                            style={{
+                              width: `${totalNet > 0 ? Math.max(0, (r.netRevenue / totalNet) * 100) : 0}%`,
+                            }}
+                          />
+                        </span>
+                        <span className="sub">
+                          {totalNet > 0 ? `${pct(Math.max(0, r.netRevenue) / totalNet)} tổng · ` : ""}
+                          Gộp {money(r.grossRevenue)}
+                        </span>
                       </td>
                       <td>{money(r.refundedAmount)}</td>
                       <td>
                         <strong>
                           {count(r.ticketsSold)} / {count(r.capacity)}
                         </strong>
-                        <span className="fill-track" aria-hidden>
-                          <span
-                            style={{
-                              width: `${Math.min(100, (valid / Math.max(1, r.capacity)) * 100)}%`,
-                            }}
-                          />
+                        <span
+                          className={cn(
+                            "fill-track",
+                            fill >= 0.7 ? "high" : fill >= 0.4 ? "mid" : "low",
+                          )}
+                          title={`Lấp đầy ${pct(Math.min(1, fill))}`}
+                        >
+                          <span style={{ width: `${Math.min(100, fill * 100)}%` }} />
                         </span>
                       </td>
                       <td>{held ? count(r.attendees) : "—"}</td>
@@ -714,7 +883,7 @@ function PeriodTable({
     Math.max(0, Math.ceil(rows.length / 10) - 1),
   );
   return (
-    <section className="panel mt-6">
+    <section className="panel mt-6 dash-rise">
       <div className="section-heading">
         <div>
           <h2>Chi tiết theo {granularity === "MONTH" ? "tháng" : "ngày"}</h2>
@@ -736,10 +905,17 @@ function PeriodTable({
           </thead>
           <tbody>
             {rows.slice(page * 10, (page + 1) * 10).map((p) => (
-              <tr key={p.period}>
+              <tr
+                key={p.period}
+                className={cn(
+                  !p.grossRevenue && !p.refundedAmount && !p.ticketsSold && !p.attendees && "row-idle",
+                )}
+              >
                 <td>{periodLabel(p.period, granularity, true)}</td>
                 <td>{money(p.grossRevenue)}</td>
-                <td>{money(p.refundedAmount)}</td>
+                <td className={cn(p.refundedAmount > 0 && "cell-refund")}>
+                  {p.refundedAmount > 0 ? `−${money(p.refundedAmount)}` : money(0)}
+                </td>
                 <td>
                   <strong>{money(p.netRevenue)}</strong>
                 </td>
