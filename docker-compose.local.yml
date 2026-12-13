@@ -15,6 +15,11 @@ name: eventhub
 #   Keycloak DB   localhost:5433    (db/user keycloak, mật khẩu keycloak_dev_password)
 #   Mailpit SMTP  localhost:1025    (MAIL_HOST/MAIL_PORT của auth-service, notification-service)
 #   Mailpit UI    http://localhost:8025
+#   face-service  http://localhost:8087   (FACE_SERVICE_URL của ticket-service, FACE_SERVICE_URI của gateway)
+#   face-db       localhost:33107   (MySQL riêng của face-service, db eventhub_face, root/root)
+#
+# face-service (check-in bằng khuôn mặt) build lần đầu khá lâu vì tải và chuyển đổi model:
+#   docker compose -f docker-compose.local.yml up -d --build face-service
 #
 # MySQL của các service không nằm ở đây: dùng MySQL cài trên máy như khi chạy local.
 
@@ -147,6 +152,62 @@ services:
     networks:
       - eventhub
 
+  # MySQL riêng cho face-service (embedding khuôn mặt đã mã hóa), không dùng MySQL trên máy.
+  face-db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: eventhub_face
+    ports:
+      - "127.0.0.1:33107:3306"
+    volumes:
+      - face_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", 'mysqladmin ping -h localhost -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    restart: "no"
+    networks:
+      - eventhub
+
+  # Nhận diện khuôn mặt cho check-in (docs/plans/face-service.md). Ticket và Gateway chạy trên máy gọi localhost:8087.
+  face-service:
+    image: eventhub/face-service:local
+    build:
+      context: .
+      dockerfile: face-service/Dockerfile
+    ports:
+      - "127.0.0.1:8087:8080"
+    environment:
+      # Issuer là địa chỉ trình duyệt và service trên máy thấy; JWK gọi qua mạng nội bộ.
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/eventhub
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/eventhub/protocol/openid-connect/certs
+      EVENTHUB_JWT_AUDIENCE: eventhub-api
+      DB_HOST: face-db
+      DB_PORT: "3306"
+      DB_NAME: eventhub_face
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      INTERNAL_CLIENTS: eventhub-ticket-service
+      # Khóa AES-256 mã hóa embedding (32 byte base64), chỉ cho dev, trùng docker-compose.yml.
+      FACE_EMBEDDING_KEY: ${FACE_EMBEDDING_KEY:-vWZrRAZMXpSzwQnh+akwtBs9/bVzzzCPMNUeerfRJJ8=}
+      FACE_CONSENT_VERSION: 2026-12-v1
+      FACE_MATCH_THRESHOLD: "0.45"
+      FACE_MATCH_MARGIN: "0.08"
+      FACE_LIVENESS_THRESHOLD: "0.90"
+    depends_on:
+      face-db:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    mem_limit: 1536m
+    restart: "no"
+    networks:
+      - eventhub
+
 networks:
   eventhub:
     driver: bridge
@@ -154,3 +215,4 @@ networks:
 volumes:
   kafka_data:
   keycloak_db_data:
+  face_mysql_data:

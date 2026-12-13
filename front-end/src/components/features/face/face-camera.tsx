@@ -211,5 +211,8 @@ export function FaceCamera({
   );
 }
 
-/** Bật bằng NEXT_PUBLIC_FACE_CHECKIN=true (docker-compose đặt sẵn) khi backend bật eventhub.face.enabled. */
-export const FACE_ENABLED = process.env.NEXT_PUBLIC_FACE_CHECKIN === "true";
+/**
+ * Bật mặc định, khớp eventhub.face.enabled=true của ticket-service. Đặt NEXT_PUBLIC_FACE_CHECKIN=false để ẩn mục
+ * Khuôn mặt ở trang tài khoản và công tắc QR/Khuôn mặt ở trang soát vé (chỉ dùng QR).
+ */
+export const FACE_ENABLED = process.env.NEXT_PUBLIC_FACE_CHECKIN !== "false";

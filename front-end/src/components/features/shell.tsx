@@ -51,7 +51,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const categories = useCategories();
   const [menu, setMenu] = useState(false);
   const [navigationPending, setNavigationPending] = useState(false);
-  const navigationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const navigationTimer = useRef<number | null>(null);
   const previousPath = useRef(path);
   const workspace = path.startsWith("/organizer") || path.startsWith("/admin");
 

@@ -95,9 +95,20 @@ npm run dev                  # http://localhost:3000
 
 Mở đúng `http://localhost:3000`, không dùng `127.0.0.1`: refresh token nằm trong cookie `eh_refresh` (`SameSite=Strict`, C13) nên frontend và Gateway phải cùng host `localhost`, nếu không tải lại trang sẽ mất phiên. CORS của Gateway mặc định cho `http://localhost:3000` (`GATEWAY_CORS_ALLOWED_ORIGINS`). Trang kết quả VNPay là `/checkout/result`, khớp `VNPAY_RETURN_URL` ở trên.
 
+## Check-in bằng khuôn mặt (face-service)
+
+Frontend mặc định hiện mục **Check-in bằng khuôn mặt** ở trang tài khoản (tài khoản CUSTOMER) và công tắc **Mã QR / Khuôn mặt** ở trang soát vé của organizer. ticket-service mặc định `eventhub.face.enabled=true` và gọi face-service ở `http://localhost:8087`; Gateway chuyển `/api/v1/faces/me` tới cùng địa chỉ. face-service (Python, ONNX) chạy bằng Docker cùng MySQL riêng `face-db`:
+
+```powershell
+docker compose -f docker-compose.local.yml up -d --build face-service
+docker compose -f docker-compose.local.yml logs -f face-service
+```
+
+Lần build đầu tải và chuyển đổi model nên mất vài phút. face-service chưa chạy thì quét mặt ở cổng báo không kết nối được dịch vụ nhận diện, QR vẫn dùng bình thường. Muốn tắt hẳn: `EVENTHUB_FACE_ENABLED=false` cho ticket-service và `NEXT_PUBLIC_FACE_CHECKIN=false` trong `front-end/.env.local`. Camera chỉ mở trên `http://localhost:3000` hoặc HTTPS.
+
 ## Lỗi cổng đã được sử dụng
 
-Các cổng HTTP local giữ đúng bảng README: Gateway 8080, Auth 8081, Event 8082, Ticket 8083, Order 8084, Notification 8085, Analytics 8086. Biến `SERVER_PORT`, tham số `--server.port` hoặc VM option `-Dserver.port` có thể ghi đè giá trị trong YAML.
+Các cổng HTTP local giữ đúng bảng README: Gateway 8080, Auth 8081, Event 8082, Ticket 8083, Order 8084, Notification 8085, Analytics 8086, Face 8087. Biến `SERVER_PORT`, tham số `--server.port` hoặc VM option `-Dserver.port` có thể ghi đè giá trị trong YAML.
 
 Nếu gặp `Port 8085 was already in use`, kiểm tra tiến trình/container đang chiếm cổng:
 

@@ -64,8 +64,9 @@ eventhub:
   event-service:
     base-url: ${EVENT_SERVICE_URL:http://localhost:8082}
   face:
-    # Quét vé bằng khuôn mặt (docs/plans/face-service.md). Tắt thì /api/v1/gate/*/face trả 404, QR vẫn chạy.
-    enabled: ${EVENTHUB_FACE_ENABLED:false}
+    # Quét vé bằng khuôn mặt (docs/plans/face-service.md). Tắt (EVENTHUB_FACE_ENABLED=false) thì /api/v1/gate/*/face
+    # trả 404, QR vẫn chạy. face-service chưa chạy thì quét mặt báo FACE_SERVICE_UNAVAILABLE, QR không ảnh hưởng.
+    enabled: ${EVENTHUB_FACE_ENABLED:true}
     base-url: ${FACE_SERVICE_URL:http://localhost:8087}
     # HMAC cho matchToken ở bước chọn vé, tối thiểu 32 byte; môi trường thật phải đặt giá trị riêng.
     match-token-secret: ${FACE_MATCH_TOKEN_SECRET:eventhub-face-match-token-dev-secret-change-me}
