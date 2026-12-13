@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CircularLoading } from "@/components/ui/circular-loading";
+import { ScanLoading } from "@/components/ui/scan-loading";
 import {
   useCategories,
   useEventSearch,
@@ -567,7 +567,7 @@ export function EventDetail({
   if (query.isLoading)
     return (
       <div className="container event-loading" aria-busy="true">
-        <CircularLoading label="Đang mở sự kiện" />
+        <ScanLoading label="Đang mở sự kiện" />
         <div className="event-loading-skeleton" aria-hidden="true">
           <div className="skeleton event-loading-image" />
           <div className="event-loading-lines">
