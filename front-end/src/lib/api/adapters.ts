@@ -6,6 +6,7 @@ import type {
 } from "@/types/api";
 import { seatId } from "@/lib/seats";
 import { isTier, TIER_DEFAULT_COLOR, TIER_RANK, tierFromName } from "@/lib/tiers";
+import { VENUE } from "@/lib/labels";
 
 /** Backend chưa lưu ảnh sự kiện: chọn ảnh có sẵn theo danh mục (quyết định 2026-11-24). */
 const IMAGES = ["/images/concert.jpg", "/images/festival.jpg", "/images/indie.jpg", "/images/art.jpg",
@@ -54,6 +55,7 @@ export function toEvent(dto: EventDto | EventSummaryDto): Event {
     subtitle: subtitleOf(full?.description),
     category,
     categoryId: dto.category?.id ?? "",
+    venue: dto.venue?.trim() || VENUE,
     startTime: dto.startTime,
     endTime: dto.endTime,
     image: eventImage(category, dto.id),

@@ -55,6 +55,7 @@ export interface CategoryDto {
 export interface EventSummaryDto {
   id: string;
   title: string;
+  venue?: string | null;
   category: CategoryDto | null;
   startTime: string;
   endTime: string;
@@ -77,6 +78,7 @@ export interface EventStatusDto {
 export interface EventRequestDto {
   title: string;
   description: string;
+  venue: string;
   categoryId: string;
   startTime: string;
   endTime: string;

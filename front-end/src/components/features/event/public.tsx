@@ -661,7 +661,7 @@ export function EventDetail({
             </span>
             <span>
               <MapPin size={17} />
-              {VENUE}
+              {event.venue || VENUE}
             </span>
           </div>
         </div>

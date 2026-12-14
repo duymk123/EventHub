@@ -79,6 +79,7 @@ public class EventServiceImpl implements EventService {
                 .category(category(request.categoryId()))
                 .title(request.title().trim())
                 .description(blankToNull(request.description()))
+                .venue(request.venue().trim())
                 .status(EventStatus.DRAFT)
                 .startTime(request.startTime())
                 .endTime(request.endTime())
@@ -96,6 +97,7 @@ public class EventServiceImpl implements EventService {
         event.setCategory(category(request.categoryId()));
         event.setTitle(request.title().trim());
         event.setDescription(blankToNull(request.description()));
+        event.setVenue(request.venue().trim());
         event.setStartTime(request.startTime());
         event.setEndTime(request.endTime());
         if (event.getStatus() == EventStatus.REJECTED) {

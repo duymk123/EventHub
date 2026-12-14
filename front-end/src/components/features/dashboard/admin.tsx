@@ -276,7 +276,7 @@ function ReviewDetail({
         </div>
         <div>
           <dt>Địa điểm</dt>
-          <dd>{VENUE}</dd>
+          <dd>{event.venue || VENUE}</dd>
         </div>
         <div>
           <dt>Danh mục</dt>

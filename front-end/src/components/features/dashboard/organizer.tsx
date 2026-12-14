@@ -366,6 +366,7 @@ function EditorForm({
     defaultValues: existing
       ? {
           title: existing.title,
+          venue: existing.venue,
           description: existing.description,
           categoryId: existing.categoryId,
           startTime: toLocalInput(existing.startTime),
@@ -373,6 +374,7 @@ function EditorForm({
         }
       : {
           title: "",
+          venue: "",
           description: "",
           categoryId: categories[0]?.id ?? "",
           startTime: "",
@@ -458,6 +460,7 @@ function EditorForm({
       async () => {
         const body = {
           title: v.title.trim(),
+          venue: v.venue.trim(),
           description: v.description.trim(),
           categoryId: v.categoryId,
           startTime: fromLocalInput(v.startTime),
@@ -538,6 +541,21 @@ function EditorForm({
               )}
             </div>
             <div className="field">
+              <label className="field-label" htmlFor="event-venue">
+                Địa điểm tổ chức *
+              </label>
+              <Input
+                id="event-venue"
+                placeholder="VD: Sân vận động Mỹ Đình, Hà Nội hoặc Nhà hát Lớn TP.HCM"
+                {...form.register("venue")}
+              />
+              {form.formState.errors.venue && (
+                <p className="form-error">
+                  {form.formState.errors.venue.message}
+                </p>
+              )}
+            </div>
+            <div className="field">
               <label className="field-label" htmlFor="event-category">
                 Danh mục *
               </label>
@@ -609,10 +627,11 @@ function EditorForm({
             <div className="notice-box">
               <Info size={17} />
               <p>
-                Mọi sự kiện diễn ra tại 141 Đường Chiến Thắng, Hà Nội; ảnh bìa
-                chọn theo danh mục. Bấm “Thiết lập sơ đồ chỗ ngồi” để vẽ các khu
-                ghế và gắn hạng vé ngay khi tạo sự kiện, không cần lưu nháp
-                trước. Nếu không cần sơ đồ, dùng phần cấu hình nhanh 3 khu ghế.
+                Địa điểm tổ chức sẽ hiển thị trên trang sự kiện và trong email
+                vé; ảnh bìa chọn theo danh mục. Bấm “Thiết lập sơ đồ chỗ ngồi”
+                để vẽ các khu ghế và gắn hạng vé ngay khi tạo sự kiện, không cần
+                lưu nháp trước. Nếu không cần sơ đồ, dùng phần cấu hình nhanh 3
+                khu ghế.
               </p>
             </div>
           </section>

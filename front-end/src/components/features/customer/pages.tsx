@@ -71,6 +71,7 @@ function eventView(events: Map<string, Event>, eventId: string) {
     title: e?.title ?? "Sự kiện đã kết thúc bán vé",
     image: e?.image ?? eventImage("", eventId),
     startTime: e?.startTime,
+    venue: e?.venue || VENUE,
   };
 }
 
@@ -168,7 +169,7 @@ function TicketList() {
                   )}
                   <p>
                     <MapPin size={14} />
-                    {VENUE}
+                    {e?.venue || VENUE}
                   </p>
                   <div className="wallet-holder">
                     <span>

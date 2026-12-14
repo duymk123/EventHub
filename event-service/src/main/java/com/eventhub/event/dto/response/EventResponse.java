@@ -10,11 +10,11 @@ import java.util.UUID;
  * Chi tiết event (EVT-01/02/08/09). rejectReason map cột review_reason.
  */
 public record EventResponse(UUID id, UUID organizerId, CategoryRef category, String title, String description,
-                            Instant startTime, Instant endTime, EventStatus status, String rejectReason,
+                            String venue, Instant startTime, Instant endTime, EventStatus status, String rejectReason,
                             Instant createdAt, Instant updatedAt, boolean featured) {
     public static EventResponse from(Event event) {
         return new EventResponse(event.getId(), event.getOrganizerId(), CategoryRef.from(event.getCategory()),
-                event.getTitle(), event.getDescription(), event.getStartTime(), event.getEndTime(),
+                event.getTitle(), event.getDescription(), event.getVenue(), event.getStartTime(), event.getEndTime(),
                 event.getStatus(), event.getReviewReason(), event.getCreatedAt(), event.getUpdatedAt(),
                 event.isFeatured());
     }
